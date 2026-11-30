@@ -2,11 +2,15 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ERROR_CODES } from '@novabank/shared';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import type { Account, KycStatus } from '../../generated/prisma/client';
+import type { Account, KycStatus, Prisma } from '../../generated/prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { generateAccountNumber } from './account-number.util';
-import { type CreateAccountDto, OpenAccountTypeDto } from './dto/accounts.dto';
+import {
+  type CreateAccountDto,
+  type ListTransactionsQueryDto,
+  OpenAccountTypeDto,
+} from './dto/accounts.dto';
 
 const LIMITED_UNVERIFIED_DAILY_LIMIT_PAISE = 100_000n; // ₹1,000.00 until KYC approved
 
@@ -138,11 +142,41 @@ export class AccountsService {
     return this.serializeAccount(account, user.kycStatus);
   }
 
-  async getOwnedTransactions(userId: string, accountId: string, limit = 20) {
+  async getOwnedTransactions(
+    userId: string,
+    accountId: string,
+    limit = 20,
+    filters?: Omit<ListTransactionsQueryDto, 'limit'>,
+  ) {
     await this.assertAccountOwnership(userId, accountId);
 
+    const createdAtFilter: Prisma.DateTimeFilter = {};
+    if (filters?.from) {
+      createdAtFilter.gte = new Date(filters.from);
+    }
+    if (filters?.to) {
+      createdAtFilter.lte = new Date(filters.to);
+    }
+
+    const search = filters?.search?.trim();
+    const where: Prisma.LedgerEntryWhereInput = {
+      accountId,
+      ...(filters?.direction ? { direction: filters.direction } : {}),
+      ...(filters?.from || filters?.to ? { createdAt: createdAtFilter } : {}),
+      ...(search
+        ? {
+            journal: {
+              OR: [
+                { description: { contains: search, mode: 'insensitive' } },
+                { reference: { contains: search, mode: 'insensitive' } },
+              ],
+            },
+          }
+        : {}),
+    };
+
     const entries = await this.prisma.ledgerEntry.findMany({
-      where: { accountId },
+      where,
       include: {
         journal: {
           select: {

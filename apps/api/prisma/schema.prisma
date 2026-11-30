@@ -145,6 +145,7 @@ model User {
   mfaRecoveryCodes  MfaRecoveryCode[]
   notifications     Notification[]
   statements        Statement[]
+  budgets           Budget[]
 
   @@map("users")
 }
@@ -511,4 +512,20 @@ model ReconciliationRun {
 
   @@index([createdAt])
   @@map("reconciliation_runs")
+}
+
+model Budget {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  category          String   @db.VarChar(64)
+  monthlyLimitPaise BigInt   @map("monthly_limit_paise")
+  alertThresholdPct Int      @default(80) @map("alert_threshold_pct")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+  @@index([userId])
+  @@map("budgets")
 }

@@ -19,6 +19,19 @@ export class PayeesService {
       where: { userId },
       orderBy: { createdAt: 'desc' },
     });
+    const accountNumbers = [...new Set(payees.map((p) => p.accountNumber))];
+    const matchingAccounts =
+      accountNumbers.length > 0
+        ? await this.prisma.account.findMany({
+            where: {
+              accountNumber: { in: accountNumbers },
+              isSystem: false,
+              status: 'active',
+            },
+            select: { id: true, accountNumber: true },
+          })
+        : [];
+    const destinationMap = new Map(matchingAccounts.map((a) => [a.accountNumber, a.id]));
     const now = new Date();
     return {
       items: payees.map((p) => ({
@@ -26,6 +39,7 @@ export class PayeesService {
         name: p.name,
         accountNumber: p.accountNumber,
         ifscCode: p.ifscCode,
+        destinationAccountId: destinationMap.get(p.accountNumber) ?? null,
         coolingUntil: p.coolingUntil.toISOString(),
         coolingActive: p.coolingUntil > now,
         createdAt: p.createdAt.toISOString(),
@@ -76,11 +90,17 @@ export class PayeesService {
       return created;
     });
 
+    const destination = await this.prisma.account.findFirst({
+      where: { accountNumber: payee.accountNumber, isSystem: false, status: 'active' },
+      select: { id: true },
+    });
+
     return {
       id: payee.id,
       name: payee.name,
       accountNumber: payee.accountNumber,
       ifscCode: payee.ifscCode,
+      destinationAccountId: destination?.id ?? null,
       coolingUntil: payee.coolingUntil.toISOString(),
       coolingActive: true,
       createdAt: payee.createdAt.toISOString(),

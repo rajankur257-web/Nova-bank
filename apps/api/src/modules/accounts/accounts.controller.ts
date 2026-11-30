@@ -47,7 +47,7 @@ export class AccountsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: ListTransactionsQueryDto,
   ) {
-    return this.accountsService.getOwnedTransactions(user.sub, id, query.limit ?? 20);
+    return this.accountsService.getOwnedTransactions(user.sub, id, query.limit ?? 20, query);
   }
 
   @Post(':id/close')

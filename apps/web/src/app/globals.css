@@ -1,26 +1,51 @@
 @import 'tailwindcss';
 
 :root {
-  --background: #ffffff;
-  --foreground: #0f172a;
+  color-scheme: light;
+  --background: #f6f8fb;
+  --foreground: #0b1324;
+  --card: #ffffff;
+  --card-foreground: #0b1324;
   --primary: #0f172a;
   --primary-foreground: #f8fafc;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --border: #e2e8f0;
+  --secondary: #e8eef6;
+  --secondary-foreground: #0f172a;
+  --muted: #eef2f7;
+  --muted-foreground: #52627a;
+  --accent: #059669;
+  --accent-foreground: #ffffff;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #dde5f0;
+  --ring: #0ea5e9;
 }
 
 .dark {
-  --background: #020617;
-  --foreground: #f8fafc;
-  --primary: #f8fafc;
-  --primary-foreground: #0f172a;
-  --muted: #1e293b;
+  color-scheme: dark;
+  --background: #060b16;
+  --foreground: #f1f5f9;
+  --card: #0c1426;
+  --card-foreground: #f1f5f9;
+  --primary: #34d399;
+  --primary-foreground: #04130d;
+  --secondary: #152138;
+  --secondary-foreground: #e2e8f0;
+  --muted: #131e33;
   --muted-foreground: #94a3b8;
-  --border: #1e293b;
+  --accent: #10b981;
+  --accent-foreground: #03150e;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #1e2d48;
+  --ring: #34d399;
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+.tabular-money {
+  font-variant-numeric: tabular-nums;
 }

@@ -17,6 +17,7 @@ import { RolesGuard } from './modules/auth/guards/roles.guard';
 import { CardsModule } from './modules/cards/cards.module';
 import { EventsModule } from './modules/events/events.module';
 import { HealthModule } from './modules/health/health.module';
+import { InsightsModule } from './modules/insights/insights.module';
 import { KycModule } from './modules/kyc/kyc.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PayeesModule } from './modules/payees/payees.module';
@@ -127,6 +128,7 @@ export const LOG_REDACT_PATHS = [
     EventsModule,
     StatementsModule,
     ReconciliationModule,
+    InsightsModule,
     HealthModule,
   ],
   providers: [

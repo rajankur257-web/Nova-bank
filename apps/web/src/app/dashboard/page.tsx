@@ -1,0 +1,401 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  CreditCard,
+  Eye,
+  EyeOff,
+  FileText,
+  PieChart,
+  Plus,
+  Send,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useState } from 'react';
+import { AppShell } from '@/components/app-shell';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { apiRequest } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
+import { formatPaise, maskAccountNumber } from '@/lib/money-ui';
+
+export interface AccountItem {
+  id: string;
+  userId: string | null;
+  type: 'savings' | 'current';
+  status: 'active' | 'frozen' | 'closed';
+  accountNumber: string;
+  currency: 'INR';
+  balancePaise: string;
+  limitedByKyc: boolean;
+  createdAt: string;
+}
+
+interface AccountsResponse {
+  accounts: AccountItem[];
+  limits: {
+    kycLimited: boolean;
+    maxOpenAccounts: number;
+    canOpenCurrentAccount: boolean;
+    dailyTransferLimitPaise: string;
+  };
+}
+
+interface TransactionItem {
+  id: string;
+  journalId: string;
+  reference: string;
+  description: string;
+  transferId: string | null;
+  direction: 'debit' | 'credit';
+  amountPaise: string;
+  currency: 'INR';
+  createdAt: string;
+}
+
+export default function DashboardPage() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [revealNumbers, setRevealNumbers] = useState(false);
+  const [openModal, setOpenModal] = useState(false);
+  const [newAccountType, setNewAccountType] = useState<'savings' | 'current'>('savings');
+  const [openError, setOpenError] = useState<string | null>(null);
+
+  const accountsQuery = useQuery({
+    queryKey: ['accounts'],
+    queryFn: () => apiRequest<AccountsResponse>('/accounts'),
+    enabled: Boolean(user),
+  });
+
+  const primaryAccount = accountsQuery.data?.accounts[0];
+
+  const recentTxQuery = useQuery({
+    queryKey: ['transactions', primaryAccount?.id, 'recent'],
+    queryFn: () =>
+      apiRequest<{ accountId: string; transactions: TransactionItem[] }>(
+        `/accounts/${primaryAccount!.id}/transactions?limit=8`,
+      ),
+    enabled: Boolean(primaryAccount?.id),
+  });
+
+  const openAccountMutation = useMutation({
+    mutationFn: (type: 'savings' | 'current') =>
+      apiRequest<AccountItem>('/accounts', {
+        method: 'POST',
+        body: { type },
+      }),
+    onSuccess: async () => {
+      setOpenModal(false);
+      setOpenError(null);
+      await queryClient.invalidateQueries({ queryKey: ['accounts'] });
+    },
+    onError: (err) => {
+      setOpenError(err instanceof Error ? err.message : 'Unable to open account');
+    },
+  });
+
+  const accounts = accountsQuery.data?.accounts ?? [];
+  const totalBalancePaise = accounts.reduce((sum, acc) => sum + BigInt(acc.balancePaise), 0n);
+  const limits = accountsQuery.data?.limits;
+
+  return (
+    <AppShell title="Customer Dashboard">
+      {limits?.kycLimited && (
+        <Alert variant="warning" className="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            KYC verification is incomplete or pending. Transfers are limited to{' '}
+            <strong className="tabular-money">
+              {formatPaise(limits.dailyTransferLimitPaise, 'INR')}
+            </strong>{' '}
+            per day.
+          </span>
+          <Link href="/settings/security">
+            <Button size="sm" variant="outline">
+              Complete Simulated KYC
+            </Button>
+          </Link>
+        </Alert>
+      )}
+
+      {accountsQuery.isError && (
+        <Alert variant="destructive" role="alert" className="flex items-center justify-between">
+          <span>
+            {accountsQuery.error instanceof Error
+              ? accountsQuery.error.message
+              : 'Failed to load accounts'}
+          </span>
+          <Button size="sm" variant="outline" onClick={() => void accountsQuery.refetch()}>
+            Retry
+          </Button>
+        </Alert>
+      )}
+
+      {/* Top Portfolio Balance + Quick Actions */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardDescription>Total Simulated INR Balance</CardDescription>
+                {accountsQuery.isLoading ? (
+                  <Skeleton className="mt-2 h-10 w-52" />
+                ) : (
+                  <div
+                    data-testid="total-balance"
+                    className="tabular-money mt-1 text-3xl font-bold tracking-tight sm:text-4xl"
+                  >
+                    {formatPaise(totalBalancePaise, 'INR')}
+                  </div>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setRevealNumbers((prev) => !prev)}
+                >
+                  {revealNumbers ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {revealNumbers ? 'Mask numbers' : 'Show numbers'}
+                </Button>
+                <Button size="sm" onClick={() => setOpenModal(true)}>
+                  <Plus className="h-4 w-4" />
+                  Open account
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {limits && (
+              <div className="flex flex-wrap gap-4 text-xs text-[var(--muted-foreground)]">
+                <span>
+                  Daily transfer limit:{' '}
+                  <strong className="tabular-money text-[var(--foreground)]">
+                    {formatPaise(limits.dailyTransferLimitPaise, 'INR')}
+                  </strong>
+                </span>
+                <span>
+                  Open accounts: {accounts.filter((a) => a.status !== 'closed').length} /{' '}
+                  {limits.maxOpenAccounts}
+                </span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Quick Actions</CardTitle>
+            <CardDescription>Fast banking workflows</CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-2 gap-2.5">
+            <Link href="/send">
+              <Button variant="accent" className="w-full justify-start whitespace-nowrap">
+                <Send className="h-4 w-4 shrink-0" />
+                Send Money
+              </Button>
+            </Link>
+            <Link href="/cards">
+              <Button variant="outline" className="w-full justify-start">
+                <CreditCard className="h-4 w-4" />
+                Cards
+              </Button>
+            </Link>
+            <Link href="/statements">
+              <Button variant="outline" className="w-full justify-start">
+                <FileText className="h-4 w-4" />
+                Statements
+              </Button>
+            </Link>
+            <Link href="/insights">
+              <Button variant="outline" className="w-full justify-start">
+                <PieChart className="h-4 w-4" />
+                Insights
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Accounts Grid */}
+      <section aria-label="Accounts" className="space-y-3">
+        <h2 className="text-base font-semibold">Your Accounts</h2>
+        {accountsQuery.isLoading ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            <Skeleton className="h-36 w-full" />
+            <Skeleton className="h-36 w-full" />
+          </div>
+        ) : accounts.length === 0 ? (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+              <p className="text-sm text-[var(--muted-foreground)]">
+                You do not have any open bank accounts yet.
+              </p>
+              <Button onClick={() => setOpenModal(true)}>
+                <Plus className="h-4 w-4" />
+                Open Savings Account
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {accounts.map((acc) => (
+              <Card key={acc.id} data-testid={`account-card-${acc.accountNumber}`}>
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <CardDescription className="uppercase tracking-wide">
+                        {acc.type} Account
+                      </CardDescription>
+                      <CardTitle className="tabular-money mt-1 text-2xl">
+                        {formatPaise(acc.balancePaise, acc.currency)}
+                      </CardTitle>
+                    </div>
+                    <Badge
+                      variant={
+                        acc.status === 'active'
+                          ? 'success'
+                          : acc.status === 'frozen'
+                            ? 'destructive'
+                            : 'secondary'
+                      }
+                    >
+                      {acc.status}
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent className="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+                  <span className="font-mono">
+                    {revealNumbers ? acc.accountNumber : maskAccountNumber(acc.accountNumber)}
+                  </span>
+                  <Link href={`/transactions?accountId=${acc.id}`} className="underline">
+                    View ledger
+                  </Link>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Recent Activity */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <CardTitle>Recent Activity</CardTitle>
+              <CardDescription>
+                {primaryAccount
+                  ? `Latest ledger entries for account ${maskAccountNumber(primaryAccount.accountNumber)}`
+                  : 'Open an account to view activity'}
+              </CardDescription>
+            </div>
+            <Link href="/transactions">
+              <Button variant="outline" size="sm">
+                Full history
+              </Button>
+            </Link>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {recentTxQuery.isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : (recentTxQuery.data?.transactions ?? []).length === 0 ? (
+            <p className="py-6 text-center text-sm text-[var(--muted-foreground)]">
+              No transactions recorded yet.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[var(--border)]">
+              {(recentTxQuery.data?.transactions ?? []).map((tx) => (
+                <li key={tx.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={
+                        tx.direction === 'credit'
+                          ? 'rounded-full bg-emerald-500/15 p-2 text-emerald-600 dark:text-emerald-400'
+                          : 'rounded-full bg-slate-500/15 p-2 text-slate-600 dark:text-slate-300'
+                      }
+                    >
+                      {tx.direction === 'credit' ? (
+                        <ArrowDownLeft className="h-4 w-4" />
+                      ) : (
+                        <ArrowUpRight className="h-4 w-4" />
+                      )}
+                    </div>
+                    <div>
+                      <div className="font-medium">{tx.description}</div>
+                      <div className="text-xs text-[var(--muted-foreground)]">
+                        {new Date(tx.createdAt).toLocaleString('en-IN')} · {tx.reference}
+                      </div>
+                    </div>
+                  </div>
+                  <div
+                    className={`tabular-money font-semibold ${
+                      tx.direction === 'credit'
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-[var(--foreground)]'
+                    }`}
+                  >
+                    {tx.direction === 'credit' ? '+' : '-'}
+                    {formatPaise(tx.amountPaise, tx.currency)}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog
+        open={openModal}
+        onClose={() => {
+          setOpenModal(false);
+          setOpenError(null);
+        }}
+        title="Open New Bank Account"
+        description="Accounts start with ₹0.00 simulated balance and Luhn check-digit numbering."
+      >
+        <div className="space-y-4">
+          {openError && (
+            <Alert variant="destructive" role="alert">
+              {openError}
+            </Alert>
+          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="new-account-type">Account type</Label>
+            <Select
+              id="new-account-type"
+              value={newAccountType}
+              onChange={(e) => setNewAccountType(e.target.value as 'savings' | 'current')}
+            >
+              <option value="savings">Savings Account</option>
+              <option value="current">Current Account (KYC approved required)</option>
+            </Select>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setOpenModal(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={openAccountMutation.isPending}
+              onClick={() => openAccountMutation.mutate(newAccountType)}
+            >
+              {openAccountMutation.isPending ? 'Opening...' : 'Open account'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    </AppShell>
+  );
+}
