@@ -26,6 +26,32 @@ export class SpendingQueryDto {
   to?: string;
 }
 
+export class InsightsTransactionsQueryDto extends SpendingQueryDto {
+  @ApiPropertyOptional({ default: 50, minimum: 1, maximum: 200 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
+}
+
+export class ForecastQueryDto {
+  @ApiPropertyOptional({ default: 30, minimum: 7, maximum: 90 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(7)
+  @Max(90)
+  days?: number;
+}
+
+export class OverrideCategoryDto {
+  @ApiProperty({ enum: SPENDING_CATEGORIES })
+  @IsIn(SPENDING_CATEGORIES)
+  category: SpendingCategory;
+}
+
 export class UpsertBudgetDto {
   @ApiProperty({ enum: SPENDING_CATEGORIES })
   @IsIn(SPENDING_CATEGORIES)

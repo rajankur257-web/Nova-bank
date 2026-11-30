@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { ERROR_CODES, idempotencyKeySchema } from '@novabank/shared';
@@ -7,6 +7,7 @@ import { DomainException } from '../../common/exceptions/domain.exception';
 import type { Prisma } from '../../generated/prisma/client';
 import { AuditService } from '../audit/audit.service';
 import type { AccessTokenPayload, StepUpTokenPayload } from '../auth/auth.types';
+import { InsightsService } from '../insights/insights.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RiskService } from '../risk/risk.service';
 import type { CreateTransferDto } from './dto/transfers.dto';
@@ -54,6 +55,7 @@ export class TransfersService {
     private readonly encryption: EncryptionService,
     private readonly audit: AuditService,
     private readonly riskService: RiskService,
+    @Optional() private readonly insights?: InsightsService,
   ) {}
 
   async createTransfer(
@@ -588,6 +590,9 @@ export class TransfersService {
           statusCode: HttpStatus.CREATED,
           body: responseBody,
           blockedError: false,
+          affectedUserIds: [fromAccount.user_id, toAccount.user_id].filter((id): id is string =>
+            Boolean(id),
+          ),
         };
       },
       { timeout: 25_000, maxWait: 25_000 },
@@ -600,6 +605,17 @@ export class TransfersService {
         HttpStatus.UNPROCESSABLE_ENTITY,
         txOutcome.body,
       );
+    }
+
+    if (
+      'affectedUserIds' in txOutcome &&
+      Array.isArray(txOutcome.affectedUserIds) &&
+      this.insights
+    ) {
+      const uniqueIds = new Set(txOutcome.affectedUserIds);
+      for (const uid of uniqueIds) {
+        await this.insights.onTransactionPosted(uid);
+      }
     }
 
     return {
@@ -660,7 +676,7 @@ export class TransfersService {
   }
 
   async reverseTransfer(transferId: string, actor: AccessTokenPayload, reason: string) {
-    return this.prisma.$transaction(
+    const result = await this.prisma.$transaction(
       async (tx) => {
         const lockedTransfers = await tx.$queryRaw<LockedTransferRow[]>`
           SELECT "id", "from_account_id", "to_account_id", "amount_paise", "currency", "state"
@@ -812,10 +828,26 @@ export class TransfersService {
           state: 'reversed' as const,
           originalJournalId: originalJournal.id,
           compensatingJournalId: compensatingJournal.id,
+          affectedUserIds: [fromAccount.user_id, toAccount.user_id].filter((id): id is string =>
+            Boolean(id),
+          ),
         };
       },
       { timeout: 25_000, maxWait: 25_000 },
     );
+
+    if (this.insights) {
+      for (const uid of new Set(result.affectedUserIds)) {
+        await this.insights.onTransactionPosted(uid);
+      }
+    }
+
+    return {
+      transferId: result.transferId,
+      state: result.state,
+      originalJournalId: result.originalJournalId,
+      compensatingJournalId: result.compensatingJournalId,
+    };
   }
 
   private async verifyStepUpToken(

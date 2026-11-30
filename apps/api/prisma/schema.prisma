@@ -146,6 +146,7 @@ model User {
   notifications     Notification[]
   statements        Statement[]
   budgets           Budget[]
+  categoryOverrides TransactionCategoryOverride[]
 
   @@map("users")
 }
@@ -214,8 +215,9 @@ model LedgerJournal {
 
   transfer        Transfer?      @relation(fields: [transferId], references: [id], onDelete: Restrict)
   reversesJournal LedgerJournal? @relation("JournalReversal", fields: [reversesJournalId], references: [id], onDelete: Restrict)
-  reversedBy      LedgerJournal? @relation("JournalReversal")
-  entries         LedgerEntry[]
+  reversedBy        LedgerJournal?                @relation("JournalReversal")
+  entries           LedgerEntry[]
+  categoryOverrides TransactionCategoryOverride[]
 
   @@index([transferId])
   @@map("ledger_journals")
@@ -528,4 +530,20 @@ model Budget {
   @@unique([userId, category])
   @@index([userId])
   @@map("budgets")
+}
+
+model TransactionCategoryOverride {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  journalId String   @map("journal_id") @db.Uuid
+  category  String   @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  journal LedgerJournal @relation(fields: [journalId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, journalId])
+  @@index([userId])
+  @@map("transaction_category_overrides")
 }

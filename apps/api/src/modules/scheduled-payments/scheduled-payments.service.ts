@@ -1,5 +1,5 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { HttpStatus, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { HttpStatus, Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { ERROR_CODES } from '@novabank/shared';
@@ -9,6 +9,7 @@ import type { ScheduledPayment } from '../../generated/prisma/client';
 import { AccountsService } from '../accounts/accounts.service';
 import { AuditService } from '../audit/audit.service';
 import type { AccessTokenPayload, StepUpTokenPayload } from '../auth/auth.types';
+import { InsightsService } from '../insights/insights.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TransfersService } from '../transfers/transfers.service';
 import type { CreateScheduledPaymentDto } from './dto/scheduled-payments.dto';
@@ -32,6 +33,7 @@ export class ScheduledPaymentsService implements OnModuleInit, OnModuleDestroy {
     private readonly configService: ConfigService,
     private readonly jwtService: JwtService,
     @InjectQueue(SCHEDULED_PAYMENTS_QUEUE) private readonly queue: Queue<ScheduledPaymentJobData>,
+    @Optional() private readonly insights?: InsightsService,
   ) {}
 
   onModuleInit(): void {
@@ -159,6 +161,8 @@ export class ScheduledPaymentsService implements OnModuleInit, OnModuleDestroy {
       await this.enqueueSchedule(schedule.id, nextRunAt.toISOString().slice(0, 10));
     }
 
+    await this.insights?.invalidateUserCache(user.sub);
+
     return this.serializeSchedule(schedule);
   }
 
@@ -196,6 +200,8 @@ export class ScheduledPaymentsService implements OnModuleInit, OnModuleDestroy {
       );
       return saved;
     });
+
+    await this.insights?.invalidateUserCache(userId);
 
     return this.serializeSchedule(updated);
   }
