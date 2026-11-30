@@ -4,13 +4,17 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
+import { CryptoModule } from './common/crypto/crypto.module';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter';
 import { RateLimitGuard } from './common/guards/rate-limit.guard';
 import { validateEnv } from './config/env.schema';
+import { AccountsModule } from './modules/accounts/accounts.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
+import { RolesGuard } from './modules/auth/guards/roles.guard';
 import { HealthModule } from './modules/health/health.module';
+import { KycModule } from './modules/kyc/kyc.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { RedisModule } from './modules/redis/redis.module';
 
@@ -84,8 +88,11 @@ export const LOG_REDACT_PATHS = [
     }),
     PrismaModule,
     RedisModule,
+    CryptoModule,
     AuditModule,
     AuthModule,
+    AccountsModule,
+    KycModule,
     HealthModule,
   ],
   providers: [
@@ -96,6 +103,10 @@ export const LOG_REDACT_PATHS = [
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
     },
     {
       provide: APP_GUARD,
