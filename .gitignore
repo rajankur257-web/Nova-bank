@@ -10,6 +10,8 @@ out/
 .expo/
 .turbo/
 next-env.d.ts
+*.tsbuildinfo
+apps/api/src/generated/
 
 # Env & secrets
 .env

@@ -12,6 +12,7 @@ export default tseslint.config(
       '**/.expo/**',
       '**/.turbo/**',
       '**/coverage/**',
+      '**/src/generated/**',
     ],
   },
   js.configs.recommended,

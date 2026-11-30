@@ -1,10 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { PrismaService } from '../prisma/prisma.service';
 import { HealthController } from './health.controller';
 
 describe('HealthController', () => {
-  it('returns liveness and readiness payloads', () => {
-    const controller = new HealthController();
+  it('returns liveness and readiness payloads', async () => {
+    const prismaMock = {
+      $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]),
+    } as unknown as PrismaService;
+
+    const controller = new HealthController(prismaMock);
     expect(controller.live().status).toBe('ok');
-    expect(controller.ready().status).toBe('ready');
+    const ready = await controller.ready();
+    expect(ready.status).toBe('ready');
+    expect(ready.checks.database).toBe('up');
   });
 });

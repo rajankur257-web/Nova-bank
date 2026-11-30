@@ -1,0 +1,368 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  customer
+  support
+  compliance
+  admin
+}
+
+enum KycStatus {
+  unverified
+  pending
+  approved
+  rejected
+}
+
+enum AccountType {
+  savings
+  current
+  system_cash_in
+  system_cash_out
+  system_fees
+  system_suspense
+}
+
+enum AccountStatus {
+  active
+  frozen
+  closed
+}
+
+enum SystemAccountKey {
+  cash_in
+  cash_out
+  fees
+  suspense
+}
+
+enum EntryDirection {
+  debit
+  credit
+}
+
+enum TransferState {
+  initiated
+  held_for_review
+  completed
+  failed
+  reversed
+}
+
+enum RiskDecision {
+  allow
+  step_up
+  hold
+  block
+}
+
+enum CardStatus {
+  active
+  frozen
+  cancelled
+}
+
+enum ScheduleStatus {
+  active
+  paused
+  cancelled
+  completed
+}
+
+enum AlertType {
+  risk_hold
+  risk_block
+  reconciliation_mismatch
+  security
+}
+
+enum AlertSeverity {
+  low
+  medium
+  high
+  critical
+}
+
+enum AlertStatus {
+  open
+  resolved
+  dismissed
+}
+
+enum IdempotencyStatus {
+  in_progress
+  completed
+  failed
+}
+
+enum OutboxStatus {
+  pending
+  published
+  failed
+}
+
+model User {
+  id                     String    @id @default(uuid()) @db.Uuid
+  email                  String    @unique
+  passwordHash           String    @map("password_hash")
+  fullName               String    @map("full_name")
+  role                   UserRole  @default(customer)
+  kycStatus              KycStatus @default(unverified) @map("kyc_status")
+  kycDocType             String?   @map("kyc_doc_type")
+  kycDocNumberCiphertext String?   @map("kyc_doc_number_ciphertext")
+  kycSubmittedAt         DateTime? @map("kyc_submitted_at")
+  kycReviewedById        String?   @map("kyc_reviewed_by_id") @db.Uuid
+  kycReviewedAt          DateTime? @map("kyc_reviewed_at")
+  kycRejectionReason     String?   @map("kyc_rejection_reason")
+  mfaEnabled             Boolean   @default(false) @map("mfa_enabled")
+  mfaSecretCiphertext    String?   @map("mfa_secret_ciphertext")
+  failedLoginAttempts    Int       @default(0) @map("failed_login_attempts")
+  lockedUntil            DateTime? @map("locked_until")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+
+  accounts          Account[]
+  payees            Payee[]
+  cards             Card[]
+  scheduledPayments ScheduledPayment[]
+  alerts            Alert[]            @relation("UserAlerts")
+  resolvedAlerts    Alert[]            @relation("ResolvedByAdmin")
+  auditLogs         AuditLog[]         @relation("AuditActor")
+  idempotencyKeys   IdempotencyKey[]
+  transfers         Transfer[]         @relation("InitiatedTransfers")
+
+  @@map("users")
+}
+
+model Account {
+  id            String            @id @default(uuid()) @db.Uuid
+  userId        String?           @map("user_id") @db.Uuid
+  isSystem      Boolean           @default(false) @map("is_system")
+  systemKey     SystemAccountKey? @unique @map("system_key")
+  type          AccountType
+  status        AccountStatus     @default(active)
+  accountNumber String            @unique @map("account_number")
+  currency      String            @default("INR") @db.VarChar(3)
+  balancePaise  BigInt            @default(0) @map("balance_paise")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  user              User?              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  ledgerEntries     LedgerEntry[]
+  cards             Card[]
+  outgoingTransfers Transfer[]         @relation("FromAccount")
+  incomingTransfers Transfer[]         @relation("ToAccount")
+  scheduledOutgoing ScheduledPayment[] @relation("ScheduleFromAccount")
+  scheduledIncoming ScheduledPayment[] @relation("ScheduleToAccount")
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Transfer {
+  id                String        @id @default(uuid()) @db.Uuid
+  fromAccountId     String        @map("from_account_id") @db.Uuid
+  toAccountId       String        @map("to_account_id") @db.Uuid
+  initiatedByUserId String        @map("initiated_by_user_id") @db.Uuid
+  amountPaise       BigInt        @map("amount_paise")
+  currency          String        @default("INR") @db.VarChar(3)
+  state             TransferState @default(initiated)
+  riskDecision      RiskDecision? @map("risk_decision")
+  riskScore         Int?          @map("risk_score")
+  riskReasons       Json?         @map("risk_reasons")
+  idempotencyKey    String        @map("idempotency_key")
+  failureReason     String?       @map("failure_reason")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  fromAccount     Account         @relation("FromAccount", fields: [fromAccountId], references: [id], onDelete: Restrict)
+  toAccount       Account         @relation("ToAccount", fields: [toAccountId], references: [id], onDelete: Restrict)
+  initiatedByUser User            @relation("InitiatedTransfers", fields: [initiatedByUserId], references: [id], onDelete: Restrict)
+  journals        LedgerJournal[]
+  alerts          Alert[]
+
+  @@index([initiatedByUserId, createdAt])
+  @@index([fromAccountId])
+  @@index([toAccountId])
+  @@map("transfers")
+}
+
+model LedgerJournal {
+  id                String   @id @default(uuid()) @db.Uuid
+  reference         String   @unique
+  description       String
+  transferId        String?  @map("transfer_id") @db.Uuid
+  reversesJournalId String?  @unique @map("reverses_journal_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  transfer        Transfer?      @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  reversesJournal LedgerJournal? @relation("JournalReversal", fields: [reversesJournalId], references: [id], onDelete: Restrict)
+  reversedBy      LedgerJournal? @relation("JournalReversal")
+  entries         LedgerEntry[]
+
+  @@index([transferId])
+  @@map("ledger_journals")
+}
+
+model LedgerEntry {
+  id          String         @id @default(uuid()) @db.Uuid
+  journalId   String         @map("journal_id") @db.Uuid
+  accountId   String         @map("account_id") @db.Uuid
+  direction   EntryDirection
+  amountPaise BigInt         @map("amount_paise")
+  currency    String         @default("INR") @db.VarChar(3)
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  journal LedgerJournal @relation(fields: [journalId], references: [id], onDelete: Restrict)
+  account Account       @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([journalId])
+  @@index([accountId, createdAt])
+  @@map("ledger_entries")
+}
+
+model Payee {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  name          String
+  accountNumber String   @map("account_number")
+  ifscCode      String   @default("NOVA0000001") @map("ifsc_code")
+  coolingUntil  DateTime @map("cooling_until")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, accountNumber])
+  @@index([userId])
+  @@map("payees")
+}
+
+model Card {
+  id              String     @id @default(uuid()) @db.Uuid
+  userId          String     @map("user_id") @db.Uuid
+  accountId       String     @map("account_id") @db.Uuid
+  cardToken       String     @unique @map("card_token")
+  last4           String     @db.VarChar(4)
+  status          CardStatus @default(active)
+  dailyLimitPaise BigInt     @map("daily_limit_paise")
+  perTxLimitPaise BigInt     @map("per_tx_limit_paise")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  account Account @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([accountId])
+  @@map("cards")
+}
+
+model ScheduledPayment {
+  id             String         @id @default(uuid()) @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  fromAccountId  String         @map("from_account_id") @db.Uuid
+  toAccountId    String         @map("to_account_id") @db.Uuid
+  amountPaise    BigInt         @map("amount_paise")
+  currency       String         @default("INR") @db.VarChar(3)
+  frequency      String
+  cronExpression String?        @map("cron_expression")
+  nextRunAt      DateTime       @map("next_run_at")
+  status         ScheduleStatus @default(active)
+  lastRunAt      DateTime?      @map("last_run_at")
+  failureCount   Int            @default(0) @map("failure_count")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  user        User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  fromAccount Account @relation("ScheduleFromAccount", fields: [fromAccountId], references: [id], onDelete: Restrict)
+  toAccount   Account @relation("ScheduleToAccount", fields: [toAccountId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([status, nextRunAt])
+  @@map("scheduled_payments")
+}
+
+model Alert {
+  id             String        @id @default(uuid()) @db.Uuid
+  userId         String?       @map("user_id") @db.Uuid
+  transferId     String?       @map("transfer_id") @db.Uuid
+  type           AlertType
+  severity       AlertSeverity
+  status         AlertStatus   @default(open)
+  reasonCode     String        @map("reason_code")
+  details        Json
+  resolvedById   String?       @map("resolved_by_id") @db.Uuid
+  resolutionNote String?       @map("resolution_note")
+  resolvedAt     DateTime?     @map("resolved_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  user       User?     @relation("UserAlerts", fields: [userId], references: [id], onDelete: Restrict)
+  transfer   Transfer? @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  resolvedBy User?     @relation("ResolvedByAdmin", fields: [resolvedById], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("alerts")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  sequence    BigInt   @unique @default(autoincrement())
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  actorRole   String   @map("actor_role")
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String   @map("entity_id")
+  payload     Json
+  prevHash    String   @map("prev_hash")
+  entryHash   String   @unique @map("entry_hash")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  actorUser User? @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model IdempotencyKey {
+  id             String            @id @default(uuid()) @db.Uuid
+  userId         String            @map("user_id") @db.Uuid
+  idempotencyKey String            @map("idempotency_key")
+  endpoint       String
+  requestHash    String            @map("request_hash")
+  status         IdempotencyStatus @default(in_progress)
+  statusCode     Int?              @map("status_code")
+  responseBody   Json?             @map("response_body")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  expiresAt      DateTime          @map("expires_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, idempotencyKey])
+  @@map("idempotency_keys")
+}
+
+model OutboxEvent {
+  id            String       @id @default(uuid()) @db.Uuid
+  eventType     String       @map("event_type")
+  aggregateType String       @map("aggregate_type")
+  aggregateId   String       @map("aggregate_id")
+  payload       Json
+  status        OutboxStatus @default(pending)
+  attempts      Int          @default(0)
+  publishedAt   DateTime?    @map("published_at")
+  createdAt     DateTime     @default(now()) @map("created_at")
+
+  @@index([status, createdAt])
+  @@map("outbox_events")
+}
