@@ -17,6 +17,7 @@ import { HealthModule } from './modules/health/health.module';
 import { KycModule } from './modules/kyc/kyc.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { RedisModule } from './modules/redis/redis.module';
+import { TransfersModule } from './modules/transfers/transfers.module';
 
 export const LOG_REDACT_PATHS = [
   'password',
@@ -93,6 +94,7 @@ export const LOG_REDACT_PATHS = [
     AuthModule,
     AccountsModule,
     KycModule,
+    TransfersModule,
     HealthModule,
   ],
   providers: [
