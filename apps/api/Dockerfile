@@ -20,9 +20,12 @@ COPY tsconfig.base.json ./
 RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @novabank/shared build && DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @novabank/api build
 
 FROM node:20-alpine AS runner
+RUN corepack enable && corepack prepare pnpm@10.28.2 --activate
 WORKDIR /app
 ENV NODE_ENV=production
 
+COPY --from=builder /app/package.json ./
+COPY --from=builder /app/pnpm-workspace.yaml ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/packages/shared/package.json ./packages/shared/
 COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
@@ -31,6 +34,7 @@ COPY --from=builder /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
 COPY --from=builder /app/apps/api/src/generated ./apps/api/src/generated
 COPY --from=builder /app/apps/api/prisma ./apps/api/prisma
+COPY --from=builder /app/apps/api/prisma.config.ts ./apps/api/
 
 RUN chown -R node:node /app
 USER node
