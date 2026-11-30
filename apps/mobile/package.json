@@ -1,0 +1,32 @@
+{
+  "name": "@novabank/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "dev": "expo start",
+    "build": "tsc --noEmit",
+    "lint": "eslint app app.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@novabank/shared": "workspace:*",
+    "expo": "58.1.0",
+    "expo-constants": "58.0.16",
+    "expo-linking": "58.0.17",
+    "expo-local-authentication": "58.0.3",
+    "expo-router": "58.0.33",
+    "expo-secure-store": "58.0.3",
+    "expo-status-bar": "58.0.5",
+    "react": "19.3.1",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-screens": "4.30.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
