@@ -1,34 +1,106 @@
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
+import { ApiExceptionFilter } from './common/filters/api-exception.filter';
+import { RateLimitGuard } from './common/guards/rate-limit.guard';
 import { validateEnv } from './config/env.schema';
+import { AuditModule } from './modules/audit/audit.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
 import { HealthModule } from './modules/health/health.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
+import { RedisModule } from './modules/redis/redis.module';
+
+export const LOG_REDACT_PATHS = [
+  'password',
+  'passwordHash',
+  'token',
+  'accessToken',
+  'refreshToken',
+  'stepUpToken',
+  'secret',
+  'secretBase32',
+  'recoveryCode',
+  'recoveryCodes',
+  'otp',
+  'totpCode',
+  'cvv',
+  'documentNumber',
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'req.headers["x-step-up-token"]',
+  'res.headers["set-cookie"]',
+  'req.body.password',
+  'req.body.token',
+  'req.body.accessToken',
+  'req.body.refreshToken',
+  'req.body.stepUpToken',
+  'req.body.otp',
+  'req.body.totpCode',
+  'req.body.code',
+  'req.body.recoveryCode',
+  'req.body.secret',
+  'req.body.cvv',
+  'req.body.documentNumber',
+  '*.password',
+  '*.passwordHash',
+  '*.token',
+  '*.accessToken',
+  '*.refreshToken',
+  '*.stepUpToken',
+  '*.secretBase32',
+  '*.recoveryCodes',
+  '*.otp',
+  '*.totpCode',
+  '*.cvv',
+  '*.documentNumber',
+];
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: [
+        path.resolve(__dirname, '../../../../.env'),
+        path.resolve(process.cwd(), '../../.env'),
+        '.env',
+      ],
       validate: validateEnv,
     }),
     LoggerModule.forRoot({
       pinoHttp: {
+        genReqId: (req) => {
+          const incoming = req.headers['x-request-id'];
+          return typeof incoming === 'string' && incoming.length > 0 ? incoming : randomUUID();
+        },
         redact: {
-          paths: [
-            'req.headers.authorization',
-            'req.headers.cookie',
-            'req.body.password',
-            'req.body.token',
-            'req.body.otp',
-            'req.body.cvv',
-            'req.body.documentNumber',
-          ],
+          paths: LOG_REDACT_PATHS,
           censor: '[REDACTED]',
         },
       },
     }),
     PrismaModule,
+    RedisModule,
+    AuditModule,
+    AuthModule,
     HealthModule,
+  ],
+  providers: [
+    {
+      provide: APP_FILTER,
+      useClass: ApiExceptionFilter,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RateLimitGuard,
+    },
   ],
 })
 export class AppModule {}
