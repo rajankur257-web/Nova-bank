@@ -21,6 +21,7 @@ import { HealthModule } from './modules/health/health.module';
 import { InsightsModule } from './modules/insights/insights.module';
 import { KycModule } from './modules/kyc/kyc.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { ObservabilityModule } from './modules/observability/observability.module';
 import { PayeesModule } from './modules/payees/payees.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
@@ -132,6 +133,7 @@ export const LOG_REDACT_PATHS = [
     InsightsModule,
     HealthModule,
     AdminModule,
+    ObservabilityModule,
   ],
   providers: [
     {

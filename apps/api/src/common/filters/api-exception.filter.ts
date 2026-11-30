@@ -7,15 +7,20 @@ import {
   HttpException,
   HttpStatus,
   Logger,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ERROR_CODES, type ApiErrorResponse, type ErrorCode } from '@novabank/shared';
 import type { Request, Response } from 'express';
+import { MetricsService } from '../../modules/observability/metrics.service';
+import { captureUnhandledError } from '../../modules/observability/otel';
 import { DomainException } from '../exceptions/domain.exception';
 
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(ApiExceptionFilter.name);
+
+  constructor(@Optional() private readonly metrics?: MetricsService) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
@@ -77,6 +82,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
     } else {
       const errMessage = exception instanceof Error ? exception.message : 'Unknown error';
       this.logger.error(`Unhandled error [${requestId ?? 'no-req-id'}]: ${errMessage}`);
+      this.metrics?.recordHttp5xx();
+      captureUnhandledError(exception, requestId);
       body = {
         code: ERROR_CODES.FORBIDDEN,
         message: 'An unexpected error occurred',

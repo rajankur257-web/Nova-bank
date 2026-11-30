@@ -8,6 +8,7 @@ import type { Prisma } from '../../generated/prisma/client';
 import { AuditService } from '../audit/audit.service';
 import type { AccessTokenPayload, StepUpTokenPayload } from '../auth/auth.types';
 import { InsightsService } from '../insights/insights.service';
+import { MetricsService } from '../observability/metrics.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RiskService } from '../risk/risk.service';
 import type { CreateTransferDto } from './dto/transfers.dto';
@@ -56,6 +57,7 @@ export class TransfersService {
     private readonly audit: AuditService,
     private readonly riskService: RiskService,
     @Optional() private readonly insights?: InsightsService,
+    @Optional() private readonly metrics?: MetricsService,
   ) {}
 
   async createTransfer(
@@ -66,6 +68,7 @@ export class TransfersService {
     deviceFingerprint?: string,
     options?: TransferExecutionOptions,
   ) {
+    const startMs = Date.now();
     const parsedKey = idempotencyKeySchema.safeParse(rawIdempotencyKey);
     if (!parsedKey.success) {
       throw new DomainException(
@@ -598,7 +601,9 @@ export class TransfersService {
       { timeout: 25_000, maxWait: 25_000 },
     );
 
+    const durationMs = Date.now() - startMs;
     if (txOutcome.blockedError) {
+      this.metrics?.recordTransfer('blocked', 'block', durationMs);
       throw new DomainException(
         ERROR_CODES.RISK_BLOCKED,
         'Transfer blocked by risk policy',
@@ -606,6 +611,12 @@ export class TransfersService {
         txOutcome.body,
       );
     }
+
+    const bodyRecord = txOutcome.body as Record<string, unknown> | null;
+    const state = typeof bodyRecord?.state === 'string' ? bodyRecord.state : 'completed';
+    const decision =
+      typeof bodyRecord?.riskDecision === 'string' ? bodyRecord.riskDecision : 'allow';
+    this.metrics?.recordTransfer(state, decision, durationMs);
 
     if (
       'affectedUserIds' in txOutcome &&

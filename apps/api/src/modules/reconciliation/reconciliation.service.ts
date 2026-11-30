@@ -1,9 +1,10 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import type { Prisma } from '../../generated/prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { RealtimeService } from '../events/realtime.service';
+import { MetricsService } from '../observability/metrics.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 export const RECONCILIATION_QUEUE = 'reconciliation';
@@ -34,6 +35,7 @@ export class ReconciliationService implements OnModuleInit {
     private readonly audit: AuditService,
     private readonly realtime: RealtimeService,
     @InjectQueue(RECONCILIATION_QUEUE) private readonly queue: Queue,
+    @Optional() private readonly metrics?: MetricsService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -108,6 +110,8 @@ export class ReconciliationService implements OnModuleInit {
     const balanced = globalDebits === globalCredits && mismatches.length === 0;
 
     const run = await this.prisma.$transaction(async (tx) => {
+      this.metrics?.recordReconciliationMismatches(mismatches.length);
+
       for (const mismatch of mismatches) {
         const alert = await tx.alert.create({
           data: {
@@ -166,6 +170,8 @@ export class ReconciliationService implements OnModuleInit {
 
       return savedRun;
     });
+
+    this.metrics?.recordReconciliationMismatches(mismatches.length);
 
     for (const mismatch of mismatches) {
       if (mismatch.userId) {

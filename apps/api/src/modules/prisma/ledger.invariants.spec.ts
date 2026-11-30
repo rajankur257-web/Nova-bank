@@ -32,9 +32,13 @@ describe('PostgreSQL ledger invariants and constraints', () => {
   });
 
   it('maintains global zero-sum and matches cached balances with ledger entries', async () => {
-    const accounts = await prisma.account.findMany({
-      include: { ledgerEntries: true },
-    });
+    const accounts = await prisma.$transaction(
+      (tx) =>
+        tx.account.findMany({
+          include: { ledgerEntries: true },
+        }),
+      { isolationLevel: 'RepeatableRead' },
+    );
     expect(accounts.length).toBeGreaterThanOrEqual(7);
 
     let systemAndCustomerTotal = 0n;
