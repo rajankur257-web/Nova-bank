@@ -6,7 +6,7 @@ WORKDIR /app
 
 FROM base AS deps
 RUN apk add --no-cache python3 make g++
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY .npmrc package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/shared/package.json ./packages/shared/
 COPY apps/api/package.json ./apps/api/
 COPY apps/web/package.json ./apps/web/
@@ -17,7 +17,7 @@ FROM deps AS builder
 COPY packages/shared ./packages/shared
 COPY apps/api ./apps/api
 COPY tsconfig.base.json ./
-RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @novabank/shared build && DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @novabank/api build
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @novabank/shared build && DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @novabank/api build && mkdir -p /app/packages/shared/node_modules /app/apps/api/node_modules
 
 FROM node:20-alpine AS runner
 RUN corepack enable && corepack prepare pnpm@10.28.2 --activate

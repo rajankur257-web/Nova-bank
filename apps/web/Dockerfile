@@ -5,7 +5,7 @@ RUN corepack enable && corepack prepare pnpm@10.28.2 --activate
 WORKDIR /app
 
 FROM base AS deps
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY .npmrc package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/shared/package.json ./packages/shared/
 COPY apps/api/package.json ./apps/api/
 COPY apps/web/package.json ./apps/web/
@@ -18,7 +18,7 @@ ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 COPY packages/shared ./packages/shared
 COPY apps/web ./apps/web
 COPY tsconfig.base.json ./
-RUN pnpm --filter @novabank/shared build && pnpm --filter @novabank/web build
+RUN pnpm --filter @novabank/shared build && pnpm --filter @novabank/web build && mkdir -p /app/packages/shared/node_modules /app/apps/web/node_modules
 
 FROM node:20-alpine AS runner
 RUN corepack enable && corepack prepare pnpm@10.28.2 --activate
