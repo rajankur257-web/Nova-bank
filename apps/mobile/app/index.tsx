@@ -1,33 +1,32 @@
-import { formatMoney } from '@novabank/shared';
-import { StyleSheet, Text, View } from 'react-native';
+import { Redirect } from 'expo-router';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useMobileSession } from '../src/lib/session-context';
 
-export default function HomeScreen() {
-  const sampleBalance = formatMoney(250_000n, 'INR');
+export default function IndexGateScreen() {
+  const { user, loading } = useMobileSession();
 
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>NovaBank Mobile</Text>
-      <Text style={styles.subtitle}>Simulated INR · {sampleBalance}</Text>
-    </View>
-  );
+  if (loading) {
+    return (
+      <View style={styles.centered}>
+        <ActivityIndicator size="large" color="#059669" />
+        <Text style={styles.label}>Verifying secure session...</Text>
+      </View>
+    );
+  }
+
+  return <Redirect href={user ? '/(tabs)' : '/login'} />;
 }
 
 const styles = StyleSheet.create({
-  container: {
+  centered: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
-    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    backgroundColor: '#f6f8fb',
+    gap: 12,
   },
-  title: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: '#0f172a',
-  },
-  subtitle: {
-    marginTop: 8,
-    fontSize: 15,
-    color: '#64748b',
+  label: {
+    fontSize: 14,
+    color: '#475569',
   },
 });

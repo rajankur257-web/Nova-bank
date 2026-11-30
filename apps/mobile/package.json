@@ -6,9 +6,9 @@
   "scripts": {
     "dev": "expo start",
     "build": "tsc --noEmit",
-    "lint": "eslint app app.config.ts",
+    "lint": "eslint app src app.config.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
   },
   "dependencies": {
     "@novabank/shared": "workspace:*",
