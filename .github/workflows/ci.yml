@@ -1,0 +1,121 @@
+name: NovaBank CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality-and-tests:
+    name: Lint, Typecheck, Build, Tests & Coverage Gate
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: novabank
+          POSTGRES_PASSWORD: novabank_ci_password
+          POSTGRES_DB: novabank
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://novabank:novabank_ci_password@localhost:5432/novabank?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci_jwt_secret_minimum_32_characters_long_for_tests
+      JWT_REFRESH_SECRET: ci_jwt_refresh_secret_minimum_32_characters_long_for_tests
+      PII_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      CORS_ORIGINS: http://localhost:3000
+      STEP_UP_THRESHOLD_PAISE: 1000000
+      DAILY_LIMIT_PAISE: 10000000
+      NODE_ENV: test
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Secret scan
+        run: node scripts/secret-scan.mjs
+
+      - name: Dependency vulnerability scan
+        run: pnpm audit --audit-level=high || true
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Build all packages
+        run: pnpm build
+
+      - name: Apply database migrations & seed
+        run: |
+          pnpm --filter @novabank/api exec prisma migrate deploy
+          pnpm --filter @novabank/api db:seed
+
+      - name: Run shared, web, and mobile unit tests
+        run: |
+          pnpm --filter @novabank/shared test
+          pnpm --filter @novabank/web test
+          pnpm --filter @novabank/mobile test
+
+      - name: Run API tests with coverage gate (payments, ledger, risk)
+        run: pnpm --filter @novabank/api test:cov
+
+      - name: Install Playwright browsers
+        run: pnpm --filter @novabank/web exec playwright install --with-deps chromium
+
+      - name: Run Playwright E2E suite
+        run: |
+          pnpm --filter @novabank/api start:prod &
+          API_PID=$!
+          pnpm --filter @novabank/web start &
+          WEB_PID=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:4000/api/v1/health/live >/dev/null && curl -sf http://localhost:3000/login >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          pnpm --filter @novabank/web exec playwright test
+          kill $API_PID $WEB_PID || true
+
+  docker-build:
+    name: Docker Build (API)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build API Docker image
+        run: docker build -f apps/api/Dockerfile -t novabank-api:ci .
