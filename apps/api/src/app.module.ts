@@ -109,6 +109,7 @@ export const LOG_REDACT_PATHS = [
             port: Number(parsed.port || 6379),
             ...(parsed.password ? { password: parsed.password } : {}),
             ...(parsed.username ? { username: parsed.username } : {}),
+            ...(parsed.protocol === 'rediss:' ? { tls: {} } : {}),
             maxRetriesPerRequest: null,
           },
         };
