@@ -10,6 +10,7 @@ import { ApiExceptionFilter } from './common/filters/api-exception.filter';
 import { RateLimitGuard } from './common/guards/rate-limit.guard';
 import { validateEnv } from './config/env.schema';
 import { AccountsModule } from './modules/accounts/accounts.module';
+import { AdminModule } from './modules/admin/admin.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
@@ -130,6 +131,7 @@ export const LOG_REDACT_PATHS = [
     ReconciliationModule,
     InsightsModule,
     HealthModule,
+    AdminModule,
   ],
   providers: [
     {

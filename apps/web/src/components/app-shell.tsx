@@ -14,6 +14,7 @@ import {
   Moon,
   PieChart,
   Send,
+  Shield,
   ShieldCheck,
   Sun,
   Users,
@@ -54,7 +55,13 @@ interface NotificationItem {
   createdAt: string;
 }
 
-export function AppShell({ title, children }: { title: string; children: ReactNode }) {
+export function AppShell({
+  title = 'NovaBank',
+  children,
+}: {
+  title?: string;
+  children: ReactNode;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -123,6 +130,8 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
     );
   }
 
+  const isAdmin = user && ['admin', 'compliance', 'support'].includes(user.role);
+
   const navContent = (
     <nav aria-label="Main navigation" className="flex flex-col gap-1">
       {NAV_ITEMS.map((item) => {
@@ -145,6 +154,27 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
           </Link>
         );
       })}
+
+      {isAdmin && (
+        <>
+          <div className="my-2 border-t border-[var(--border)] pt-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] px-3">
+            Back-Office
+          </div>
+          <Link
+            href="/admin"
+            onClick={() => setMobileMenuOpen(false)}
+            className={cn(
+              'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+              pathname.startsWith('/admin')
+                ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
+                : 'text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]',
+            )}
+          >
+            <Shield className="h-4 w-4 shrink-0 text-amber-500" />
+            <span>Admin Center</span>
+          </Link>
+        </>
+      )}
     </nav>
   );
 
