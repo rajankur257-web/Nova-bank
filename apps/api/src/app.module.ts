@@ -15,13 +15,17 @@ import { AuthModule } from './modules/auth/auth.module';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/guards/roles.guard';
 import { CardsModule } from './modules/cards/cards.module';
+import { EventsModule } from './modules/events/events.module';
 import { HealthModule } from './modules/health/health.module';
 import { KycModule } from './modules/kyc/kyc.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PayeesModule } from './modules/payees/payees.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
+import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
 import { RedisModule } from './modules/redis/redis.module';
 import { RiskModule } from './modules/risk/risk.module';
 import { ScheduledPaymentsModule } from './modules/scheduled-payments/scheduled-payments.module';
+import { StatementsModule } from './modules/statements/statements.module';
 import { TransfersModule } from './modules/transfers/transfers.module';
 
 export const LOG_REDACT_PATHS = [
@@ -119,6 +123,10 @@ export const LOG_REDACT_PATHS = [
     RiskModule,
     TransfersModule,
     ScheduledPaymentsModule,
+    NotificationsModule,
+    EventsModule,
+    StatementsModule,
+    ReconciliationModule,
     HealthModule,
   ],
   providers: [

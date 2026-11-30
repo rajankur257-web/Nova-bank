@@ -143,6 +143,8 @@ model User {
   refreshTokens     RefreshToken[]
   knownDevices      KnownDevice[]
   mfaRecoveryCodes  MfaRecoveryCode[]
+  notifications     Notification[]
+  statements        Statement[]
 
   @@map("users")
 }
@@ -167,6 +169,7 @@ model Account {
   incomingTransfers Transfer[]         @relation("ToAccount")
   scheduledOutgoing ScheduledPayment[] @relation("ScheduleFromAccount")
   scheduledIncoming ScheduledPayment[] @relation("ScheduleToAccount")
+  statements        Statement[]
 
   @@index([userId])
   @@map("accounts")
@@ -434,4 +437,78 @@ model MfaRecoveryCode {
 
   @@index([userId])
   @@map("mfa_recovery_codes")
+}
+
+
+enum NotificationChannel {
+  in_app
+  email
+}
+
+enum StatementStatus {
+  pending
+  ready
+  failed
+}
+
+model ProcessedEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  eventId     String   @map("event_id") @db.Uuid
+  consumer    String
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@unique([eventId, consumer])
+  @@map("processed_events")
+}
+
+model Notification {
+  id            String              @id @default(uuid()) @db.Uuid
+  userId        String              @map("user_id") @db.Uuid
+  sourceEventId String?             @map("source_event_id") @db.Uuid
+  channel       NotificationChannel
+  eventType     String              @map("event_type")
+  title         String
+  body          String
+  readAt        DateTime?           @map("read_at")
+  createdAt     DateTime            @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sourceEventId, channel])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model Statement {
+  id        String          @id @default(uuid()) @db.Uuid
+  accountId String          @map("account_id") @db.Uuid
+  userId    String          @map("user_id") @db.Uuid
+  month     String          @db.VarChar(7)
+  status    StatementStatus @default(pending)
+  fileName  String?         @map("file_name")
+  sha256    String?
+  pdfBytes  Bytes?          @map("pdf_bytes")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, month])
+  @@index([userId])
+  @@map("statements")
+}
+
+model ReconciliationRun {
+  id                   String   @id @default(uuid()) @db.Uuid
+  accountsChecked      Int      @map("accounts_checked")
+  mismatchesFound      Int      @map("mismatches_found")
+  globalDebitSumPaise  BigInt   @map("global_debit_sum_paise")
+  globalCreditSumPaise BigInt   @map("global_credit_sum_paise")
+  balanced             Boolean
+  report               Json
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("reconciliation_runs")
 }
