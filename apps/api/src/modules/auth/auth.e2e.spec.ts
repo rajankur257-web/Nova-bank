@@ -13,7 +13,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule, LOG_REDACT_PATHS } from '../../app.module';
 import { configureApp } from '../../app.setup';
 import { PrismaService } from '../prisma/prisma.service';
-import { RedisService } from '../redis/redis.service';
 
 for (const envPath of [
   path.resolve(__dirname, '../../../../../.env'),
@@ -29,7 +28,6 @@ for (const envPath of [
 describe('Auth, Sessions, MFA, Rate Limits & Log Redaction (E2E)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
-  let redis: RedisService;
   const createdEmails: string[] = [];
 
   beforeAll(async () => {
@@ -42,7 +40,6 @@ describe('Auth, Sessions, MFA, Rate Limits & Log Redaction (E2E)', () => {
     await app.init();
 
     prisma = app.get(PrismaService);
-    redis = app.get(RedisService);
   });
 
   afterAll(async () => {
@@ -245,7 +242,6 @@ describe('Auth, Sessions, MFA, Rate Limits & Log Redaction (E2E)', () => {
 
   it('enforces Redis rate limit on auth login', async () => {
     const email = `ratelimit-e2e-${randomUUID()}@novabank.test`;
-    await redis.getClient().flushdb();
 
     for (let i = 0; i < 10; i++) {
       await request(app.getHttpServer())

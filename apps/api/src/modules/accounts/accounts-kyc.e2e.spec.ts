@@ -8,13 +8,11 @@ import { AppModule } from '../../app.module';
 import { configureApp } from '../../app.setup';
 import { EncryptionService } from '../../common/crypto/encryption.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { RedisService } from '../redis/redis.service';
 import { isValidAccountNumber } from './account-number.util';
 
 describe('Accounts & Simulated KYC (E2E)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
-  let redis: RedisService;
   let encryption: EncryptionService;
 
   beforeAll(async () => {
@@ -27,9 +25,7 @@ describe('Accounts & Simulated KYC (E2E)', () => {
     await app.init();
 
     prisma = app.get(PrismaService);
-    redis = app.get(RedisService);
     encryption = app.get(EncryptionService);
-    await redis.getClient().flushdb();
   });
 
   afterAll(async () => {

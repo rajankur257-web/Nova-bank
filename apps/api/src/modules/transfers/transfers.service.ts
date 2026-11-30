@@ -8,6 +8,7 @@ import type { Prisma } from '../../generated/prisma/client';
 import { AuditService } from '../audit/audit.service';
 import type { AccessTokenPayload, StepUpTokenPayload } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
+import { RiskService } from '../risk/risk.service';
 import type { CreateTransferDto } from './dto/transfers.dto';
 
 interface LockedAccountRow {
@@ -15,6 +16,7 @@ interface LockedAccountRow {
   user_id: string | null;
   is_system: boolean;
   status: 'active' | 'frozen' | 'closed';
+  account_number: string;
   currency: string;
   balance_paise: bigint | string | number;
 }
@@ -46,6 +48,7 @@ export class TransfersService {
     private readonly jwtService: JwtService,
     private readonly encryption: EncryptionService,
     private readonly audit: AuditService,
+    private readonly riskService: RiskService,
   ) {}
 
   async createTransfer(
@@ -53,6 +56,7 @@ export class TransfersService {
     rawIdempotencyKey: string | undefined,
     dto: CreateTransferDto,
     stepUpToken?: string,
+    deviceFingerprint?: string,
   ) {
     const parsedKey = idempotencyKeySchema.safeParse(rawIdempotencyKey);
     if (!parsedKey.success) {
@@ -90,7 +94,7 @@ export class TransfersService {
     const fullDailyLimit = this.configService.getOrThrow<bigint>('DAILY_LIMIT_PAISE');
     const jwtSecret = this.configService.getOrThrow<string>('JWT_SECRET');
 
-    return this.prisma.$transaction(
+    const txOutcome = await this.prisma.$transaction(
       async (tx) => {
         const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
         await tx.$executeRaw`
@@ -132,20 +136,17 @@ export class TransfersService {
           );
         }
 
-        if (idemRow.status === 'completed' && idemRow.response_body !== null) {
+        if (idemRow.status !== 'in_progress' && idemRow.response_body !== null) {
           return {
             statusCode: idemRow.status_code ?? HttpStatus.CREATED,
             body: idemRow.response_body as Record<string, unknown>,
+            blockedError: idemRow.status === 'failed',
           };
-        }
-
-        if (amountPaise > stepUpThreshold) {
-          await this.verifyStepUpToken(stepUpToken, jwtSecret, user);
         }
 
         const [firstId, secondId] = [dto.fromAccountId, dto.toAccountId].sort();
         const lockedAccounts = await tx.$queryRaw<LockedAccountRow[]>`
-          SELECT "id", "user_id", "is_system", "status", "currency", "balance_paise"
+          SELECT "id", "user_id", "is_system", "status", "account_number", "currency", "balance_paise"
           FROM "accounts"
           WHERE "id" IN (${firstId}::uuid, ${secondId}::uuid)
           ORDER BY "id" ASC
@@ -180,6 +181,7 @@ export class TransfersService {
         }
 
         if (fromAccount.status !== 'active' || toAccount.status !== 'active') {
+          await this.riskService.recordFailedAttempt(user.sub);
           throw new DomainException(
             ERROR_CODES.ACCOUNT_FROZEN,
             'Source or destination account is not active',
@@ -199,6 +201,7 @@ export class TransfersService {
         const toBalance = BigInt(toAccount.balance_paise);
 
         if (fromBalance < amountPaise) {
+          await this.riskService.recordFailedAttempt(user.sub);
           throw new DomainException(
             ERROR_CODES.INSUFFICIENT_FUNDS,
             'Insufficient funds for transfer',
@@ -227,11 +230,218 @@ export class TransfersService {
         });
         const spentToday = dailyAggregate._sum.amountPaise ?? 0n;
         if (spentToday + amountPaise > dailyLimit) {
+          await this.riskService.recordFailedAttempt(user.sub);
           throw new DomainException(
             ERROR_CODES.LIMIT_EXCEEDED,
             'Daily transfer limit exceeded',
             HttpStatus.UNPROCESSABLE_ENTITY,
           );
+        }
+
+        // Evaluate configurable risk rules before committing (reusing tx connection)
+        const risk = await this.riskService.evaluateTransfer(
+          {
+            userId: user.sub,
+            fromAccountId: fromAccount.id,
+            toAccountId: toAccount.id,
+            toAccountNumber: toAccount.account_number,
+            amountPaise,
+            stepUpThresholdPaise: stepUpThreshold,
+            dailyLimitPaise: dailyLimit,
+            ...(deviceFingerprint ? { deviceFingerprint } : {}),
+          },
+          undefined,
+          tx,
+        );
+
+        const riskAuditPayload = {
+          decision: risk.decision,
+          score: risk.score,
+          triggeredReasons: risk.triggeredReasons,
+          rules: risk.rules,
+        };
+
+        if (risk.decision === 'block') {
+          const transfer = await tx.transfer.create({
+            data: {
+              fromAccountId: fromAccount.id,
+              toAccountId: toAccount.id,
+              initiatedByUserId: user.sub,
+              amountPaise,
+              currency,
+              state: 'failed',
+              riskDecision: 'block',
+              riskScore: risk.score,
+              riskReasons: risk.rules as unknown as Prisma.InputJsonValue,
+              idempotencyKey,
+              failureReason: `Blocked by risk engine: ${risk.triggeredReasons.join(', ')}`,
+            },
+          });
+
+          await tx.alert.create({
+            data: {
+              userId: user.sub,
+              transferId: transfer.id,
+              type: 'risk_block',
+              severity: 'high',
+              status: 'open',
+              reasonCode: risk.triggeredReasons[0] ?? 'RISK_BLOCKED',
+              details: riskAuditPayload as unknown as Prisma.InputJsonValue,
+            },
+          });
+
+          await this.audit.record(
+            {
+              actorUserId: user.sub,
+              actorRole: user.role,
+              action: 'transfer.blocked',
+              entityType: 'transfer',
+              entityId: transfer.id,
+              payload: {
+                amountPaise: amountPaise.toString(),
+                ...riskAuditPayload,
+              },
+            },
+            tx,
+          );
+
+          await tx.outboxEvent.create({
+            data: {
+              eventType: 'transfer.blocked',
+              aggregateType: 'transfer',
+              aggregateId: transfer.id,
+              payload: {
+                transferId: transfer.id,
+                userId: user.sub,
+                amountPaise: amountPaise.toString(),
+                riskScore: risk.score,
+                reasons: risk.triggeredReasons,
+              },
+            },
+          });
+
+          const blockBody = {
+            code: ERROR_CODES.RISK_BLOCKED,
+            message: 'Transfer blocked by risk policy',
+            transferId: transfer.id,
+            riskDecision: 'block',
+            riskScore: risk.score,
+            reasons: risk.triggeredReasons,
+          };
+
+          await tx.idempotencyKey.update({
+            where: { id: idemRow.id },
+            data: {
+              status: 'failed',
+              statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+              responseBody: blockBody as Prisma.InputJsonValue,
+            },
+          });
+
+          return {
+            statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+            body: blockBody,
+            blockedError: true,
+          };
+        }
+
+        if (risk.decision === 'hold') {
+          const transfer = await tx.transfer.create({
+            data: {
+              fromAccountId: fromAccount.id,
+              toAccountId: toAccount.id,
+              initiatedByUserId: user.sub,
+              amountPaise,
+              currency,
+              state: 'held_for_review',
+              riskDecision: 'hold',
+              riskScore: risk.score,
+              riskReasons: risk.rules as unknown as Prisma.InputJsonValue,
+              idempotencyKey,
+            },
+          });
+
+          const alert = await tx.alert.create({
+            data: {
+              userId: user.sub,
+              transferId: transfer.id,
+              type: 'risk_hold',
+              severity: 'medium',
+              status: 'open',
+              reasonCode: risk.triggeredReasons[0] ?? 'RISK_HOLD',
+              details: riskAuditPayload as unknown as Prisma.InputJsonValue,
+            },
+          });
+
+          await this.audit.record(
+            {
+              actorUserId: user.sub,
+              actorRole: user.role,
+              action: 'transfer.held',
+              entityType: 'transfer',
+              entityId: transfer.id,
+              payload: {
+                alertId: alert.id,
+                amountPaise: amountPaise.toString(),
+                ...riskAuditPayload,
+              },
+            },
+            tx,
+          );
+
+          await tx.outboxEvent.create({
+            data: {
+              eventType: 'transfer.held',
+              aggregateType: 'transfer',
+              aggregateId: transfer.id,
+              payload: {
+                transferId: transfer.id,
+                alertId: alert.id,
+                userId: user.sub,
+                amountPaise: amountPaise.toString(),
+                riskScore: risk.score,
+                reasons: risk.triggeredReasons,
+              },
+            },
+          });
+
+          const holdBody = {
+            id: transfer.id,
+            fromAccountId: transfer.fromAccountId,
+            toAccountId: transfer.toAccountId,
+            amountPaise: transfer.amountPaise.toString(),
+            currency: transfer.currency,
+            state: transfer.state,
+            riskDecision: transfer.riskDecision,
+            riskScore: transfer.riskScore,
+            reasons: risk.triggeredReasons,
+            alertId: alert.id,
+            createdAt: transfer.createdAt.toISOString(),
+          };
+
+          await tx.idempotencyKey.update({
+            where: { id: idemRow.id },
+            data: {
+              status: 'completed',
+              statusCode: HttpStatus.CREATED,
+              responseBody: holdBody as Prisma.InputJsonValue,
+            },
+          });
+
+          return {
+            statusCode: HttpStatus.CREATED,
+            body: holdBody,
+            blockedError: false,
+          };
+        }
+
+        if (amountPaise > stepUpThreshold || risk.decision === 'step_up') {
+          try {
+            await this.verifyStepUpToken(stepUpToken, jwtSecret, user);
+          } catch (err) {
+            await this.riskService.recordFailedAttempt(user.sub);
+            throw err;
+          }
         }
 
         const transfer = await tx.transfer.create({
@@ -242,7 +452,9 @@ export class TransfersService {
             amountPaise,
             currency,
             state: 'completed',
-            riskDecision: 'allow',
+            riskDecision: risk.decision,
+            riskScore: risk.score,
+            riskReasons: risk.rules as unknown as Prisma.InputJsonValue,
             idempotencyKey,
           },
         });
@@ -271,16 +483,13 @@ export class TransfersService {
           },
         });
 
-        const nextFromBalance = fromBalance - amountPaise;
-        const nextToBalance = toBalance + amountPaise;
-
         await tx.account.update({
           where: { id: fromAccount.id },
-          data: { balancePaise: nextFromBalance },
+          data: { balancePaise: fromBalance - amountPaise },
         });
         await tx.account.update({
           where: { id: toAccount.id },
-          data: { balancePaise: nextToBalance },
+          data: { balancePaise: toBalance + amountPaise },
         });
 
         await this.audit.record(
@@ -296,6 +505,7 @@ export class TransfersService {
               amountPaise: amountPaise.toString(),
               currency,
               journalId: journal.id,
+              ...riskAuditPayload,
             },
           },
           tx,
@@ -327,6 +537,7 @@ export class TransfersService {
           currency: transfer.currency,
           state: transfer.state,
           riskDecision: transfer.riskDecision,
+          riskScore: transfer.riskScore,
           journalId: journal.id,
           createdAt: transfer.createdAt.toISOString(),
         };
@@ -343,10 +554,25 @@ export class TransfersService {
         return {
           statusCode: HttpStatus.CREATED,
           body: responseBody,
+          blockedError: false,
         };
       },
-      { timeout: 20_000, maxWait: 10_000 },
+      { timeout: 25_000, maxWait: 25_000 },
     );
+
+    if (txOutcome.blockedError) {
+      throw new DomainException(
+        ERROR_CODES.RISK_BLOCKED,
+        'Transfer blocked by risk policy',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        txOutcome.body,
+      );
+    }
+
+    return {
+      statusCode: txOutcome.statusCode,
+      body: txOutcome.body,
+    };
   }
 
   async getTransfer(user: AccessTokenPayload, transferId: string) {
@@ -388,6 +614,8 @@ export class TransfersService {
       currency: transfer.currency,
       state: transfer.state,
       riskDecision: transfer.riskDecision,
+      riskScore: transfer.riskScore,
+      riskReasons: transfer.riskReasons,
       journals: transfer.journals.map((j) => ({
         id: j.id,
         reference: j.reference,
@@ -446,7 +674,7 @@ export class TransfersService {
         const amountPaise = BigInt(transfer.amount_paise);
         const [firstId, secondId] = [transfer.from_account_id, transfer.to_account_id].sort();
         const lockedAccounts = await tx.$queryRaw<LockedAccountRow[]>`
-          SELECT "id", "user_id", "is_system", "status", "currency", "balance_paise"
+          SELECT "id", "user_id", "is_system", "status", "account_number", "currency", "balance_paise"
           FROM "accounts"
           WHERE "id" IN (${firstId}::uuid, ${secondId}::uuid)
           ORDER BY "id" ASC
@@ -553,7 +781,7 @@ export class TransfersService {
           compensatingJournalId: compensatingJournal.id,
         };
       },
-      { timeout: 20_000, maxWait: 10_000 },
+      { timeout: 25_000, maxWait: 25_000 },
     );
   }
 

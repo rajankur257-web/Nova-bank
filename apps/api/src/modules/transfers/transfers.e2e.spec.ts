@@ -9,13 +9,11 @@ import { AppModule } from '../../app.module';
 import { configureApp } from '../../app.setup';
 import type { AccessTokenPayload } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
-import { RedisService } from '../redis/redis.service';
 import { TransfersService } from './transfers.service';
 
 describe('Payments Engine, Idempotency, Concurrency & Fast-Check Proofs (E2E)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
-  let redis: RedisService;
   let transfersService: TransfersService;
   let cashInAccountId: string;
   let adminSession: AccessTokenPayload;
@@ -30,9 +28,7 @@ describe('Payments Engine, Idempotency, Concurrency & Fast-Check Proofs (E2E)', 
     await app.init();
 
     prisma = app.get(PrismaService);
-    redis = app.get(RedisService);
     transfersService = app.get(TransfersService);
-    await redis.getClient().flushdb();
 
     const cashIn = await prisma.account.findUniqueOrThrow({
       where: { systemKey: 'cash_in' },
@@ -378,7 +374,9 @@ describe('Payments Engine, Idempotency, Concurrency & Fast-Check Proofs (E2E)', 
                   currency: 'INR',
                 },
               );
-              completedTransferIds.push(res.body.id as string);
+              if ('id' in res.body && typeof res.body.id === 'string') {
+                completedTransferIds.push(res.body.id);
+              }
             } catch {
               // Domain rejection (e.g., insufficient funds or daily limit) must leave ledger untouched
             }

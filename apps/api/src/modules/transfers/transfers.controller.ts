@@ -35,6 +35,7 @@ export class TransfersController {
     @CurrentUser() user: AccessTokenPayload,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Headers('x-step-up-token') stepUpToken: string | undefined,
+    @Headers('x-device-fingerprint') deviceFingerprint: string | undefined,
     @Body() dto: CreateTransferDto,
     @Res({ passthrough: true }) res: Response,
   ) {
@@ -43,6 +44,7 @@ export class TransfersController {
       idempotencyKey,
       dto,
       stepUpToken,
+      deviceFingerprint,
     );
     res.status(result.statusCode);
     return result.body;
