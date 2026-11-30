@@ -39,6 +39,11 @@ interface LockedTransferRow {
 }
 
 const UNVERIFIED_DAILY_LIMIT_PAISE = 100_000n;
+const PAYEE_COOLING_MAX_AMOUNT_PAISE = 100_000n;
+
+export interface TransferExecutionOptions {
+  trustedScheduleExecution?: boolean;
+}
 
 @Injectable()
 export class TransfersService {
@@ -57,6 +62,7 @@ export class TransfersService {
     dto: CreateTransferDto,
     stepUpToken?: string,
     deviceFingerprint?: string,
+    options?: TransferExecutionOptions,
   ) {
     const parsedKey = idempotencyKeySchema.safeParse(rawIdempotencyKey);
     if (!parsedKey.success) {
@@ -235,6 +241,30 @@ export class TransfersService {
             ERROR_CODES.LIMIT_EXCEEDED,
             'Daily transfer limit exceeded',
             HttpStatus.UNPROCESSABLE_ENTITY,
+          );
+        }
+
+        // Enforce payee cooling-off cap before first large transfer
+        const payeeRecord = await tx.payee.findUnique({
+          where: {
+            userId_accountNumber: {
+              userId: user.sub,
+              accountNumber: toAccount.account_number,
+            },
+          },
+          select: { coolingUntil: true },
+        });
+        if (
+          payeeRecord &&
+          payeeRecord.coolingUntil > now &&
+          amountPaise > PAYEE_COOLING_MAX_AMOUNT_PAISE
+        ) {
+          await this.riskService.recordFailedAttempt(user.sub);
+          throw new DomainException(
+            ERROR_CODES.LIMIT_EXCEEDED,
+            'Payee is in cooling-off period; large transfers are restricted until cooling ends',
+            HttpStatus.UNPROCESSABLE_ENTITY,
+            { coolingUntil: payeeRecord.coolingUntil.toISOString() },
           );
         }
 
@@ -435,7 +465,10 @@ export class TransfersService {
           };
         }
 
-        if (amountPaise > stepUpThreshold || risk.decision === 'step_up') {
+        if (
+          !options?.trustedScheduleExecution &&
+          (amountPaise > stepUpThreshold || risk.decision === 'step_up')
+        ) {
           try {
             await this.verifyStepUpToken(stepUpToken, jwtSecret, user);
           } catch (err) {

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { CryptoModule } from './common/crypto/crypto.module';
@@ -13,11 +14,14 @@ import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/guards/roles.guard';
+import { CardsModule } from './modules/cards/cards.module';
 import { HealthModule } from './modules/health/health.module';
 import { KycModule } from './modules/kyc/kyc.module';
+import { PayeesModule } from './modules/payees/payees.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { RedisModule } from './modules/redis/redis.module';
 import { RiskModule } from './modules/risk/risk.module';
+import { ScheduledPaymentsModule } from './modules/scheduled-payments/scheduled-payments.module';
 import { TransfersModule } from './modules/transfers/transfers.module';
 
 export const LOG_REDACT_PATHS = [
@@ -88,6 +92,21 @@ export const LOG_REDACT_PATHS = [
         },
       },
     }),
+    BullModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const parsed = new URL(configService.getOrThrow<string>('REDIS_URL'));
+        return {
+          connection: {
+            host: parsed.hostname,
+            port: Number(parsed.port || 6379),
+            ...(parsed.password ? { password: parsed.password } : {}),
+            ...(parsed.username ? { username: parsed.username } : {}),
+            maxRetriesPerRequest: null,
+          },
+        };
+      },
+    }),
     PrismaModule,
     RedisModule,
     CryptoModule,
@@ -95,8 +114,11 @@ export const LOG_REDACT_PATHS = [
     AuthModule,
     AccountsModule,
     KycModule,
+    PayeesModule,
+    CardsModule,
     RiskModule,
     TransfersModule,
+    ScheduledPaymentsModule,
     HealthModule,
   ],
   providers: [
