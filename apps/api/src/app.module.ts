@@ -110,6 +110,8 @@ export const LOG_REDACT_PATHS = [
             ...(parsed.password ? { password: parsed.password } : {}),
             ...(parsed.username ? { username: parsed.username } : {}),
             ...(parsed.protocol === 'rediss:' ? { tls: {} } : {}),
+            enableReadyCheck: false,
+            connectTimeout: 10_000,
             maxRetriesPerRequest: null,
           },
         };
