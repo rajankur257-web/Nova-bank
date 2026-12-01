@@ -204,19 +204,11 @@ export function VirtualCard3D({
                     {cardholderName}
                   </div>
                 </div>
-                <div className="flex items-end gap-5">
-                  <div>
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400">
-                      Valid Thru
-                    </div>
-                    <div className="mt-0.5 font-mono font-semibold text-slate-100">{expiry}</div>
+                <div className="text-right">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                    Valid Thru
                   </div>
-                  <div className="text-right">
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400">CVV</div>
-                    <div className="mt-0.5 font-mono font-semibold text-slate-100">
-                      {revealed ? cvv : '•••'}
-                    </div>
-                  </div>
+                  <div className="mt-0.5 font-mono font-semibold text-slate-100">{expiry}</div>
                 </div>
               </div>
             </div>
