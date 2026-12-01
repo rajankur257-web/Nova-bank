@@ -1,4 +1,4 @@
-import { Injectable, MessageEvent, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, MessageEvent, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import type { RealtimeEventType } from '@novabank/shared';
 import type Redis from 'ioredis';
 import { Observable, Subject } from 'rxjs';
@@ -6,6 +6,7 @@ import { RedisService } from '../redis/redis.service';
 
 @Injectable()
 export class RealtimeService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(RealtimeService.name);
   private subscriber: Redis | null = null;
   private readonly rooms = new Map<string, Set<Subject<MessageEvent>>>();
 
@@ -13,6 +14,9 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit(): Promise<void> {
     this.subscriber = this.redis.getClient().duplicate();
+    this.subscriber.on('error', (err) => {
+      this.logger.warn(`Redis subscriber error: ${err.message}`);
+    });
     await this.subscriber.psubscribe('realtime:user:*');
     this.subscriber.on('pmessage', (_pattern, channel, rawMessage) => {
       const userId = channel.replace('realtime:user:', '');

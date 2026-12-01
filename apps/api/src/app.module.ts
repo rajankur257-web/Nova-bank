@@ -110,9 +110,11 @@ export const LOG_REDACT_PATHS = [
             ...(parsed.password ? { password: parsed.password } : {}),
             ...(parsed.username ? { username: parsed.username } : {}),
             ...(parsed.protocol === 'rediss:' ? { tls: {} } : {}),
+            keepAlive: 30_000,
             enableReadyCheck: false,
             connectTimeout: 10_000,
             maxRetriesPerRequest: null,
+            retryStrategy: (times: number) => Math.min(times * 250, 5_000),
           },
         };
       },

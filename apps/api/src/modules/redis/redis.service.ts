@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
@@ -10,15 +10,25 @@ export interface RateLimitResult {
 
 @Injectable()
 export class RedisService implements OnModuleDestroy {
+  private readonly logger = new Logger(RedisService.name);
   private readonly client: Redis;
 
   constructor(configService: ConfigService) {
     const redisUrl = configService.getOrThrow<string>('REDIS_URL');
+    const useTls = redisUrl.startsWith('rediss://');
+
     this.client = new Redis(redisUrl, {
+      ...(useTls ? { tls: {} } : {}),
+      keepAlive: 30_000,
       maxRetriesPerRequest: null,
       enableReadyCheck: false,
       connectTimeout: 10_000,
       lazyConnect: false,
+      retryStrategy: (times) => Math.min(times * 250, 5_000),
+    });
+
+    this.client.on('error', (err) => {
+      this.logger.warn(`Redis client error: ${err.message}`);
     });
   }
 
