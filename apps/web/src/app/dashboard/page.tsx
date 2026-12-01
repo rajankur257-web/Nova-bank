@@ -346,63 +346,18 @@ export default function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card
           style={{ animationDelay: '60ms' }}
-          role={accounts.length > 1 ? 'button' : undefined}
-          tabIndex={accounts.length > 1 ? 0 : undefined}
-          onClick={() => {
-            if (accounts.length <= 1) return;
-            const curIdx = accounts.findIndex((a) => a.id === selectedAccount?.id);
-            const next = accounts[(curIdx + 1) % accounts.length];
-            if (next) setSelectedAccountId(next.id);
-          }}
-          onKeyDown={(e) => {
-            if (accounts.length <= 1) return;
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              const curIdx = accounts.findIndex((a) => a.id === selectedAccount?.id);
-              const next = accounts[(curIdx + 1) % accounts.length];
-              if (next) setSelectedAccountId(next.id);
-            }
-          }}
-          className={`animate-fade-up group transition-all duration-300 hover:-translate-y-1 hover:border-[var(--accent)]/40 hover:shadow-md ${
-            accounts.length > 1 ? 'cursor-pointer' : ''
-          }`}
+          className="animate-fade-up group transition-all duration-300 hover:-translate-y-1 hover:border-[var(--accent)]/40 hover:shadow-md"
         >
-          <CardContent className="space-y-2 py-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-xs text-[var(--muted-foreground)]">Active Accounts</div>
-                <div className="tabular-money mt-1 text-xl font-bold">
-                  {accounts.filter((a) => a.status === 'active').length}
-                </div>
-              </div>
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)]/12 text-[var(--accent)] transition-transform duration-200 group-hover:scale-110">
-                <Wallet className="h-5 w-5" />
+          <CardContent className="flex items-center justify-between py-4">
+            <div>
+              <div className="text-xs text-[var(--muted-foreground)]">Active Accounts</div>
+              <div className="tabular-money mt-1 text-xl font-bold">
+                {accounts.filter((a) => a.status === 'active').length}
               </div>
             </div>
-            {accounts.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                {accounts.map((acc) => {
-                  const active = selectedAccount?.id === acc.id;
-                  return (
-                    <button
-                      key={acc.id}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedAccountId(acc.id);
-                      }}
-                      className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide transition-colors ${
-                        active
-                          ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
-                          : 'bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                      }`}
-                    >
-                      {acc.type} · {acc.accountNumber.slice(-4)}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)]/12 text-[var(--accent)] transition-transform duration-200 group-hover:scale-110">
+              <Wallet className="h-5 w-5" />
+            </div>
           </CardContent>
         </Card>
 

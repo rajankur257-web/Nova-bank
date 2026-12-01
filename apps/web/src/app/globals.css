@@ -182,13 +182,42 @@ body {
   animation: vault-curtain 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes intro-progress {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+@keyframes orb-drift {
+  0%,
+  100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate(18px, -14px) scale(1.06);
+  }
+}
+
+.animate-intro-progress {
+  animation: intro-progress 3.1s linear forwards;
+}
+
+.animate-orb-drift {
+  animation: orb-drift 9s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-shimmer,
   .animate-float-slow,
   .animate-fade-up,
   .animate-beacon,
   .animate-page-enter,
-  .animate-vault-curtain {
+  .animate-vault-curtain,
+  .animate-intro-progress,
+  .animate-orb-drift {
     animation: none !important;
   }
 }

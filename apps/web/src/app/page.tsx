@@ -11,6 +11,7 @@ import {
   Lock,
   Moon,
   PieChart,
+  Play,
   Send,
   ShieldCheck,
   Sparkles,
@@ -18,10 +19,11 @@ import {
   Wifi,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { IntroCurtain } from '@/components/intro-curtain';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { useAuth } from '@/lib/auth-context';
 import { useTheme } from '@/lib/theme-context';
 
 const FEATURES = [
@@ -64,11 +66,26 @@ const FEATURES = [
 ] as const;
 
 export default function HomePage() {
-  const { user } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const [showIntro, setShowIntro] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!window.sessionStorage.getItem('novabank:introSeen')) {
+      setShowIntro(true);
+    }
+  }, []);
+
+  const handleIntroDone = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem('novabank:introSeen', '1');
+    }
+    setShowIntro(false);
+  }, []);
 
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+      <IntroCurtain visible={showIntro} onDone={handleIntroDone} />
       {/* Sticky Top Navigation */}
       <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--background)]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
@@ -103,31 +120,22 @@ export default function HomePage() {
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
-            {user ? (
-              <Link href="/dashboard">
-                <Button variant="accent">
-                  Dashboard
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-            ) : (
-              <>
-                <Link href="/login">
-                  <Button variant="ghost">Sign in</Button>
-                </Link>
-                <Link href="/register">
-                  <Button variant="accent">Open account</Button>
-                </Link>
-              </>
-            )}
+            <Link href="/login">
+              <Button variant="ghost">Sign in</Button>
+            </Link>
+            <Link href="/register">
+              <Button variant="accent">Open account</Button>
+            </Link>
           </div>
         </div>
       </header>
 
       <main>
         {/* Hero Section */}
-        <section className="hero-glow border-b border-[var(--border)]">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 lg:grid-cols-12 lg:py-24">
+        <section className="hero-glow relative overflow-hidden border-b border-[var(--border)]">
+          <div className="animate-orb-drift pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
+          <div className="animate-orb-drift pointer-events-none absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-sky-500/10 blur-3xl" />
+          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 lg:grid-cols-12 lg:py-24">
             <div className="animate-fade-up space-y-6 lg:col-span-6">
               <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-1.5 text-xs font-medium shadow-xs">
                 <span className="animate-beacon h-2 w-2 rounded-full bg-[var(--accent)]" />
@@ -146,28 +154,17 @@ export default function HomePage() {
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                {user ? (
-                  <Link href="/dashboard">
-                    <Button size="lg" variant="accent">
-                      Go to Dashboard
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </Link>
-                ) : (
-                  <>
-                    <Link href="/register">
-                      <Button size="lg" variant="accent">
-                        Open Free Account
-                        <ArrowRight className="h-4 w-4" />
-                      </Button>
-                    </Link>
-                    <Link href="/login">
-                      <Button size="lg" variant="outline">
-                        Sign in to Portal
-                      </Button>
-                    </Link>
-                  </>
-                )}
+                <Link href="/register">
+                  <Button size="lg" variant="accent">
+                    Open Free Account
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+                <Link href="/login">
+                  <Button size="lg" variant="outline">
+                    Sign in to Portal
+                  </Button>
+                </Link>
               </div>
 
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-[var(--muted-foreground)]">
@@ -234,34 +231,23 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* Protected Vault Overview */}
+                {/* Authentication Required Card */}
                 <Card className="shadow-lg">
-                  <CardContent className="space-y-4 p-5">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <div className="text-xs font-medium text-[var(--muted-foreground)]">
-                          Account Balance
-                        </div>
-                        <div className="tabular-money mt-0.5 text-2xl font-bold tracking-tight sm:text-3xl">
-                          ₹ ••••••
-                        </div>
+                  <CardContent className="flex items-center justify-between gap-4 p-5">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 text-sm font-semibold">
+                        <Lock className="h-4 w-4 text-[var(--accent)]" />
+                        Authentication Required
                       </div>
-                      <Badge variant="success">
-                        <Lock className="mr-1 h-3 w-3" />
-                        Encrypted Vault
-                      </Badge>
+                      <p className="text-xs text-[var(--muted-foreground)]">
+                        Sign in with your password and 2FA to access accounts, cards, and transfers.
+                      </p>
                     </div>
-
-                    <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--muted)]/40 px-4 py-3 text-xs">
-                      <span className="text-[var(--muted-foreground)]">
-                        All balances, cards, and transfers are hidden until authenticated.
-                      </span>
-                      <Link href={user ? '/dashboard' : '/login'} className="shrink-0 pl-3">
-                        <Button size="sm" variant="accent">
-                          {user ? 'Open Vault' : 'Sign in'}
-                        </Button>
-                      </Link>
-                    </div>
+                    <Link href="/login" className="shrink-0">
+                      <Button size="sm" variant="accent">
+                        Sign in
+                      </Button>
+                    </Link>
                   </CardContent>
                 </Card>
               </div>
@@ -309,15 +295,16 @@ export default function HomePage() {
           </div>
 
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((feature) => {
+            {FEATURES.map((feature, idx) => {
               const Icon = feature.icon;
               return (
                 <Card
                   key={feature.title}
-                  className="transition-all duration-300 hover:-translate-y-1 hover:border-[var(--accent)]/40 hover:shadow-lg"
+                  style={{ animationDelay: `${idx * 80}ms` }}
+                  className="animate-fade-up group transition-all duration-300 hover:-translate-y-1.5 hover:border-[var(--accent)]/50 hover:shadow-xl"
                 >
                   <CardHeader>
-                    <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)]/12 text-[var(--accent)]">
+                    <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)]/12 text-[var(--accent)] transition-transform duration-300 group-hover:scale-110">
                       <Icon className="h-5 w-5" />
                     </div>
                     <CardTitle className="text-lg">{feature.title}</CardTitle>
@@ -407,14 +394,19 @@ export default function HomePage() {
             <span className="text-sm font-semibold">NovaBank</span>
           </div>
           <div className="flex items-center gap-5 text-xs text-[var(--muted-foreground)]">
+            <button
+              type="button"
+              onClick={() => setShowIntro(true)}
+              className="inline-flex items-center gap-1 hover:text-[var(--foreground)] cursor-pointer"
+            >
+              <Play className="h-3 w-3" />
+              Replay Intro
+            </button>
             <Link href="/login" className="hover:text-[var(--foreground)]">
               Sign in
             </Link>
             <Link href="/register" className="hover:text-[var(--foreground)]">
               Open Account
-            </Link>
-            <Link href="/admin" className="hover:text-[var(--foreground)]">
-              Admin Console
             </Link>
           </div>
         </div>
