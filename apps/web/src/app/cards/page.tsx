@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, Plus, SlidersHorizontal } from 'lucide-react';
+import { Landmark, Plus, SlidersHorizontal, Wifi } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { AppShell } from '@/components/app-shell';
 import { Alert } from '@/components/ui/alert';
@@ -133,10 +133,10 @@ export default function CardsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Issue Virtual Test-BIN Card</CardTitle>
+          <CardTitle>Issue Virtual Debit Card</CardTitle>
           <CardDescription>
-            NovaBank issues tokenized virtual cards storing only a token and last 4 digits — never a
-            full PAN or CVV.
+            Instantly issue virtual debit cards linked to your account with real-time freeze
+            controls and custom spend limits.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
@@ -177,30 +177,47 @@ export default function CardsPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-5 md:grid-cols-2">
           {(cardsQuery.data?.items ?? []).map((card) => {
             const frozen = card.status === 'frozen';
             return (
-              <Card key={card.id} data-testid={`card-tile-${card.last4}`}>
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="rounded-lg bg-[var(--secondary)] p-2">
-                        <CreditCard className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <CardTitle className="font-mono text-base">
-                          •••• •••• •••• {card.last4}
-                        </CardTitle>
-                        <CardDescription className="font-mono text-xs">
-                          {card.cardToken.slice(0, 18)}...
-                        </CardDescription>
-                      </div>
+              <Card
+                key={card.id}
+                data-testid={`card-tile-${card.last4}`}
+                className="overflow-hidden"
+              >
+                <div
+                  className={
+                    frozen
+                      ? 'relative overflow-hidden bg-gradient-to-br from-slate-700 via-slate-800 to-slate-900 p-5 text-white opacity-90'
+                      : 'relative overflow-hidden bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-950 p-5 text-white'
+                  }
+                >
+                  <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-emerald-400/15 blur-2xl" />
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Landmark className="h-4 w-4 text-emerald-400" />
+                      <span className="text-xs font-semibold tracking-wide">NovaBank Virtual</span>
                     </div>
-                    <Badge variant={frozen ? 'destructive' : 'success'}>{card.status}</Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={frozen ? 'destructive' : 'success'}>{card.status}</Badge>
+                      <Wifi className="h-4 w-4 rotate-90 text-slate-300" />
+                    </div>
                   </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
+
+                  <div className="my-4 flex items-center gap-2.5">
+                    <div className="h-6 w-9 rounded border border-amber-200/40 bg-gradient-to-br from-amber-200/80 via-amber-300/60 to-amber-500/70" />
+                    <span className="font-mono text-[11px] text-slate-400">
+                      {card.cardToken.slice(0, 14)}
+                    </span>
+                  </div>
+
+                  <div className="font-mono text-lg tracking-[0.2em] text-slate-100">
+                    •••• &nbsp;•••• &nbsp;•••• &nbsp;{card.last4}
+                  </div>
+                </div>
+
+                <CardContent className="space-y-4 pt-4">
                   <div className="grid grid-cols-2 gap-3 rounded-lg bg-[var(--muted)] p-3 text-xs">
                     <div>
                       <div className="text-[var(--muted-foreground)]">Daily Limit</div>

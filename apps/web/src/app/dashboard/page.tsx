@@ -119,7 +119,7 @@ export default function DashboardPage() {
           </span>
           <Link href="/settings/security">
             <Button size="sm" variant="outline">
-              Complete Simulated KYC
+              Complete KYC Verification
             </Button>
           </Link>
         </Alert>
@@ -140,17 +140,20 @@ export default function DashboardPage() {
 
       {/* Top Portfolio Balance + Quick Actions */}
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
+        <Card className="relative overflow-hidden border-emerald-400/20 bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-950 text-white shadow-lg lg:col-span-2">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-500/15 blur-2xl" />
+          <CardHeader className="relative">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <CardDescription>Total Simulated INR Balance</CardDescription>
+                <CardDescription className="text-slate-300">
+                  Total Portfolio Balance (INR)
+                </CardDescription>
                 {accountsQuery.isLoading ? (
-                  <Skeleton className="mt-2 h-10 w-52" />
+                  <Skeleton className="mt-2 h-10 w-52 bg-white/15" />
                 ) : (
                   <div
                     data-testid="total-balance"
-                    className="tabular-money mt-1 text-3xl font-bold tracking-tight sm:text-4xl"
+                    className="tabular-money mt-1 text-3xl font-bold tracking-tight text-white sm:text-4xl"
                   >
                     {formatPaise(totalBalancePaise, 'INR')}
                   </div>
@@ -160,30 +163,34 @@ export default function DashboardPage() {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
                   onClick={() => setRevealNumbers((prev) => !prev)}
                 >
                   {revealNumbers ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   {revealNumbers ? 'Mask numbers' : 'Show numbers'}
                 </Button>
-                <Button size="sm" onClick={() => setOpenModal(true)}>
+                <Button size="sm" variant="accent" onClick={() => setOpenModal(true)}>
                   <Plus className="h-4 w-4" />
                   Open account
                 </Button>
               </div>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="relative">
             {limits && (
-              <div className="flex flex-wrap gap-4 text-xs text-[var(--muted-foreground)]">
+              <div className="flex flex-wrap gap-4 text-xs text-slate-300">
                 <span>
                   Daily transfer limit:{' '}
-                  <strong className="tabular-money text-[var(--foreground)]">
+                  <strong className="tabular-money text-white">
                     {formatPaise(limits.dailyTransferLimitPaise, 'INR')}
                   </strong>
                 </span>
                 <span>
-                  Open accounts: {accounts.filter((a) => a.status !== 'closed').length} /{' '}
-                  {limits.maxOpenAccounts}
+                  Open accounts:{' '}
+                  <strong className="text-white">
+                    {accounts.filter((a) => a.status !== 'closed').length} /{' '}
+                    {limits.maxOpenAccounts}
+                  </strong>
                 </span>
               </div>
             )}

@@ -4,8 +4,9 @@ import './globals.css';
 import { Providers } from './providers';
 
 export const metadata: Metadata = {
-  title: 'NovaBank — Digital Banking (Simulated)',
-  description: 'Portfolio digital banking platform built with simulated INR.',
+  title: 'NovaBank — Modern Digital Banking',
+  description:
+    'Instant INR transfers, smart virtual cards, automated payments, and real-time financial insights.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -4,6 +4,7 @@ import { Landmark, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { AuthSplitLayout } from '@/components/auth-split-layout';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -61,16 +62,16 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--background)] px-4 py-12">
-      <Card className="w-full max-w-md">
+    <AuthSplitLayout>
+      <Card className="w-full max-w-md shadow-lg">
         <CardHeader>
-          <Link href="/" className="mb-2 flex items-center gap-2 text-sm font-semibold">
+          <Link href="/" className="mb-2 flex items-center gap-2 text-sm font-semibold lg:hidden">
             <Landmark className="h-4 w-4 text-[var(--accent)]" />
             NovaBank
           </Link>
-          <CardTitle>Create your customer profile</CardTitle>
+          <CardTitle className="text-2xl">Open your NovaBank account</CardTitle>
           <CardDescription>
-            Simulated digital banking account. Never submit real government IDs or bank details.
+            Get started with instant INR accounts, virtual cards, and real-time spending insights.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -133,6 +134,6 @@ export default function RegisterPage() {
           </form>
         </CardContent>
       </Card>
-    </main>
+    </AuthSplitLayout>
   );
 }

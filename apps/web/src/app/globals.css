@@ -40,6 +40,10 @@
   --ring: #34d399;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);
@@ -48,4 +52,16 @@ body {
 
 .tabular-money {
   font-variant-numeric: tabular-nums;
+}
+
+.hero-glow {
+  background-image:
+    radial-gradient(at 80% 0%, rgba(16, 185, 129, 0.14) 0px, transparent 50%),
+    radial-gradient(at 0% 40%, rgba(14, 165, 233, 0.1) 0px, transparent 45%);
+}
+
+.dark .hero-glow {
+  background-image:
+    radial-gradient(at 80% 0%, rgba(16, 185, 129, 0.18) 0px, transparent 50%),
+    radial-gradient(at 0% 40%, rgba(14, 165, 233, 0.12) 0px, transparent 45%);
 }

@@ -4,6 +4,7 @@ import { Landmark, Lock, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { AuthSplitLayout } from '@/components/auth-split-layout';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -65,17 +66,16 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--background)] px-4 py-12">
-      <Card className="w-full max-w-md">
+    <AuthSplitLayout>
+      <Card className="w-full max-w-md shadow-lg">
         <CardHeader>
-          <Link href="/" className="mb-2 flex items-center gap-2 text-sm font-semibold">
+          <Link href="/" className="mb-2 flex items-center gap-2 text-sm font-semibold lg:hidden">
             <Landmark className="h-4 w-4 text-[var(--accent)]" />
             NovaBank
           </Link>
-          <CardTitle>Sign in to NovaBank</CardTitle>
+          <CardTitle className="text-2xl">Welcome back</CardTitle>
           <CardDescription>
-            Simulated digital banking portal. Credentials stay protected with Argon2id and rotating
-            sessions.
+            Sign in to access your NovaBank accounts, cards, and transfers.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -146,12 +146,15 @@ export default function LoginPage() {
               {submitting ? 'Signing in...' : 'Sign in'}
             </Button>
 
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--muted)]/60 p-3 text-xs">
+            <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--muted)]/40 px-3 py-2 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">Demo customer: aarav@novabank.test</span>
+                <span className="text-[var(--muted-foreground)]">
+                  Test profile:{' '}
+                  <span className="font-medium text-[var(--foreground)]">aarav@novabank.test</span>
+                </span>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
                   onClick={() => {
                     setEmail('aarav@novabank.test');
@@ -172,6 +175,6 @@ export default function LoginPage() {
           </form>
         </CardContent>
       </Card>
-    </main>
+    </AuthSplitLayout>
   );
 }
