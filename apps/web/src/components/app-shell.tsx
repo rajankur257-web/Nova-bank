@@ -116,7 +116,7 @@ export function AppShell({
     router.push('/login');
   }
 
-  if (loading) {
+  if (loading || (!user && !sessionExpired)) {
     return (
       <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 p-6">
         <Skeleton className="h-14 w-full" />

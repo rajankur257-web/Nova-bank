@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, Copy, Eye, EyeOff, Landmark, Lock, RotateCw, Wifi } from 'lucide-react';
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -57,6 +57,12 @@ export function VirtualCard3D({
   const [revealed, setRevealed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
+
+  useEffect(() => {
+    if (!revealed) return undefined;
+    const timer = window.setTimeout(() => setRevealed(false), 30_000);
+    return () => window.clearTimeout(timer);
+  }, [revealed]);
 
   const frozen = status === 'frozen';
   const cancelled = status === 'cancelled';

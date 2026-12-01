@@ -2,9 +2,7 @@
 
 import {
   Activity,
-  ArrowDownLeft,
   ArrowRight,
-  ArrowUpRight,
   CalendarClock,
   CheckCircle2,
   CreditCard,
@@ -17,14 +15,13 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
+  Wifi,
 } from 'lucide-react';
 import Link from 'next/link';
-import { VirtualCard3D } from '@/components/virtual-card-3d';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/lib/auth-context';
-import { formatPaise } from '@/lib/money-ui';
 import { useTheme } from '@/lib/theme-context';
 
 const FEATURES = [
@@ -189,66 +186,81 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Layered Banking Showcase */}
+            {/* Layered Locked Security Showcase */}
             <div id="cards" className="animate-fade-up relative lg:col-span-6">
               <div className="space-y-4">
-                <div className="animate-float-slow">
-                  <VirtualCard3D
-                    id="hero-platinum-card"
-                    last4="4829"
-                    cardToken="tok_novabank_platinum"
-                    status="active"
-                    createdAt="2025-08-01T00:00:00Z"
-                    cardholderName="NOVABANK MEMBER"
-                    showControls
-                  />
+                <div className="animate-float-slow relative overflow-hidden rounded-2xl border border-emerald-400/20 bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-950 p-6 text-white shadow-xl">
+                  <div className="animate-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Landmark className="h-5 w-5 text-emerald-400" />
+                      <span className="text-sm font-semibold tracking-wide">NovaBank</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+                        <Lock className="h-3 w-3" />
+                        Protected
+                      </span>
+                      <Wifi className="h-4 w-4 rotate-90 text-slate-300" />
+                    </div>
+                  </div>
+
+                  <div className="my-6 flex items-center gap-3">
+                    <div className="h-8 w-11 rounded-md border border-amber-200/40 bg-gradient-to-br from-amber-200/80 via-amber-300/60 to-amber-500/70" />
+                    <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-slate-300">
+                      Platinum Virtual
+                    </span>
+                  </div>
+
+                  <div className="font-mono text-lg tracking-[0.22em] text-slate-200 sm:text-xl">
+                    •••• &nbsp;•••• &nbsp;•••• &nbsp;••••
+                  </div>
+
+                  <div className="mt-5 flex items-end justify-between text-xs">
+                    <div>
+                      <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                        Cardholder
+                      </div>
+                      <div className="mt-0.5 font-medium tracking-wide text-slate-200">
+                        SIGN IN TO ACCESS
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                        Valid Thru
+                      </div>
+                      <div className="mt-0.5 font-mono font-medium text-slate-200">••/••</div>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Live Account Overview Card */}
+                {/* Protected Vault Overview */}
                 <Card className="shadow-lg">
                   <CardContent className="space-y-4 p-5">
                     <div className="flex items-center justify-between">
                       <div>
                         <div className="text-xs font-medium text-[var(--muted-foreground)]">
-                          Primary Savings Balance
+                          Account Balance
                         </div>
                         <div className="tabular-money mt-0.5 text-2xl font-bold tracking-tight sm:text-3xl">
-                          {formatPaise('5000000', 'INR')}
+                          ₹ ••••••
                         </div>
                       </div>
-                      <Badge variant="success">+14.2% this month</Badge>
+                      <Badge variant="success">
+                        <Lock className="mr-1 h-3 w-3" />
+                        Encrypted Vault
+                      </Badge>
                     </div>
 
-                    <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--muted)]/40">
-                      <div className="flex items-center justify-between px-3.5 py-2.5 text-xs">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                            <ArrowDownLeft className="h-3.5 w-3.5" />
-                          </div>
-                          <div>
-                            <div className="font-medium">Direct Salary Credit</div>
-                            <div className="text-[var(--muted-foreground)]">Instant NEFT</div>
-                          </div>
-                        </div>
-                        <span className="tabular-money font-semibold text-emerald-600 dark:text-emerald-400">
-                          +{formatPaise('7500000', 'INR')}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between px-3.5 py-2.5 text-xs">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--secondary)] text-[var(--foreground)]">
-                            <ArrowUpRight className="h-3.5 w-3.5" />
-                          </div>
-                          <div>
-                            <div className="font-medium">Diya Patel</div>
-                            <div className="text-[var(--muted-foreground)]">Instant Transfer</div>
-                          </div>
-                        </div>
-                        <span className="tabular-money font-semibold">
-                          -{formatPaise('50000', 'INR')}
-                        </span>
-                      </div>
+                    <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--muted)]/40 px-4 py-3 text-xs">
+                      <span className="text-[var(--muted-foreground)]">
+                        All balances, cards, and transfers are hidden until authenticated.
+                      </span>
+                      <Link href={user ? '/dashboard' : '/login'} className="shrink-0 pl-3">
+                        <Button size="sm" variant="accent">
+                          {user ? 'Open Vault' : 'Sign in'}
+                        </Button>
+                      </Link>
                     </div>
                   </CardContent>
                 </Card>
