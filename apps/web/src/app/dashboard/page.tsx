@@ -105,6 +105,7 @@ export default function DashboardPage() {
   const queryClient = useQueryClient();
   const [revealBalance, setRevealBalance] = useState(false);
   const [revealNumbers, setRevealNumbers] = useState(false);
+  const [selectedAccountId, setSelectedAccountId] = useState('');
   const [openModal, setOpenModal] = useState(false);
   const [newAccountType, setNewAccountType] = useState<'savings' | 'current'>('savings');
   const [openError, setOpenError] = useState<string | null>(null);
@@ -115,15 +116,16 @@ export default function DashboardPage() {
     enabled: Boolean(user),
   });
 
-  const primaryAccount = accountsQuery.data?.accounts[0];
+  const accountsList = accountsQuery.data?.accounts ?? [];
+  const selectedAccount = accountsList.find((a) => a.id === selectedAccountId) ?? accountsList[0];
 
   const recentTxQuery = useQuery({
-    queryKey: ['transactions', primaryAccount?.id, 'recent'],
+    queryKey: ['transactions', selectedAccount?.id, 'recent'],
     queryFn: () =>
       apiRequest<{ accountId: string; transactions: TransactionItem[] }>(
-        `/accounts/${primaryAccount!.id}/transactions?limit=8`,
+        `/accounts/${selectedAccount!.id}/transactions?limit=8`,
       ),
-    enabled: Boolean(primaryAccount?.id),
+    enabled: Boolean(selectedAccount?.id),
   });
 
   const openAccountMutation = useMutation({
@@ -406,65 +408,91 @@ export default function DashboardPage() {
           </Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {accounts.map((acc, idx) => (
-              <Card
-                key={acc.id}
-                data-testid={`account-card-${acc.accountNumber}`}
-                style={{ animationDelay: `${idx * 90}ms` }}
-                className="animate-fade-up group transition-all duration-300 hover:-translate-y-1 hover:border-[var(--accent)]/50 hover:shadow-lg"
-              >
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <CardDescription className="uppercase tracking-wide">
-                        {acc.type} Account
-                      </CardDescription>
-                      <CardTitle className="tabular-money mt-1 text-2xl">
-                        <button
-                          type="button"
-                          onClick={() => setRevealBalance((prev) => !prev)}
-                          className="cursor-pointer text-left transition-opacity hover:opacity-80"
-                          aria-label={
-                            revealBalance ? 'Hide account balance' : 'Reveal account balance'
+            {accounts.map((acc, idx) => {
+              const isSelected = selectedAccount?.id === acc.id;
+              return (
+                <Card
+                  key={acc.id}
+                  data-testid={`account-card-${acc.accountNumber}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedAccountId(acc.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedAccountId(acc.id);
+                    }
+                  }}
+                  style={{ animationDelay: `${idx * 90}ms` }}
+                  className={`animate-fade-up group cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-lg ${
+                    isSelected
+                      ? 'border-[var(--accent)] bg-gradient-to-br from-[var(--card)] to-[var(--accent)]/5 ring-2 ring-[var(--accent)]/25'
+                      : 'hover:border-[var(--accent)]/50'
+                  }`}
+                >
+                  <CardHeader>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <CardDescription className="uppercase tracking-wide">
+                          {acc.type} Account
+                        </CardDescription>
+                        <CardTitle className="tabular-money mt-1 text-2xl">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setRevealBalance((prev) => !prev);
+                            }}
+                            className="cursor-pointer text-left transition-opacity hover:opacity-80"
+                            aria-label={
+                              revealBalance ? 'Hide account balance' : 'Reveal account balance'
+                            }
+                          >
+                            {revealBalance
+                              ? formatPaise(acc.balancePaise, acc.currency)
+                              : '₹ ••••••'}
+                          </button>
+                        </CardTitle>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {isSelected && <Badge variant="outline">Selected</Badge>}
+                        <Badge
+                          variant={
+                            acc.status === 'active'
+                              ? 'success'
+                              : acc.status === 'frozen'
+                                ? 'destructive'
+                                : 'secondary'
                           }
+                          className="gap-1.5"
                         >
-                          {revealBalance ? formatPaise(acc.balancePaise, acc.currency) : '₹ ••••••'}
-                        </button>
-                      </CardTitle>
+                          {acc.status === 'active' && (
+                            <span className="animate-beacon h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          )}
+                          {acc.status}
+                        </Badge>
+                      </div>
                     </div>
-                    <Badge
-                      variant={
-                        acc.status === 'active'
-                          ? 'success'
-                          : acc.status === 'frozen'
-                            ? 'destructive'
-                            : 'secondary'
-                      }
-                      className="gap-1.5"
-                    >
-                      {acc.status === 'active' && (
-                        <span className="animate-beacon h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      )}
-                      {acc.status}
-                    </Badge>
-                  </div>
-                </CardHeader>
-                <CardContent className="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
-                  <span className="font-mono">
-                    {revealNumbers ? acc.accountNumber : maskAccountNumber(acc.accountNumber)}
-                  </span>
-                  <Link
-                    href={`/transactions?accountId=${acc.id}`}
-                    className="inline-flex items-center gap-1 font-medium text-[var(--foreground)] underline-offset-4 hover:underline"
-                  >
-                    View ledger
-                    <span className="transition-transform duration-200 group-hover:translate-x-1">
-                      →
+                  </CardHeader>
+                  <CardContent className="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+                    <span className="font-mono">
+                      {revealNumbers ? acc.accountNumber : maskAccountNumber(acc.accountNumber)}
                     </span>
-                  </Link>
-                </CardContent>
-              </Card>
-            ))}
+                    <Link
+                      href={`/transactions?accountId=${acc.id}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 font-medium text-[var(--foreground)] underline-offset-4 hover:underline"
+                    >
+                      View ledger
+                      <span className="transition-transform duration-200 group-hover:translate-x-1">
+                        →
+                      </span>
+                    </Link>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
       </section>
@@ -476,12 +504,16 @@ export default function DashboardPage() {
             <div>
               <CardTitle>Recent Activity</CardTitle>
               <CardDescription>
-                {primaryAccount
-                  ? `Account ${maskAccountNumber(primaryAccount.accountNumber)}`
+                {selectedAccount
+                  ? `${selectedAccount.type.toUpperCase()} · ${revealNumbers ? selectedAccount.accountNumber : maskAccountNumber(selectedAccount.accountNumber)} · Opened ${new Date(selectedAccount.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}`
                   : 'Open an account to view activity'}
               </CardDescription>
             </div>
-            <Link href="/transactions">
+            <Link
+              href={
+                selectedAccount ? `/transactions?accountId=${selectedAccount.id}` : '/transactions'
+              }
+            >
               <Button variant="outline" size="sm">
                 Full history
               </Button>
