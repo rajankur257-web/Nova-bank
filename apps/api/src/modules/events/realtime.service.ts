@@ -12,33 +12,42 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
 
   constructor(private readonly redis: RedisService) {}
 
-  async onModuleInit(): Promise<void> {
-    this.subscriber = this.redis.getClient().duplicate();
-    this.subscriber.on('error', (err) => {
-      this.logger.warn(`Redis subscriber error: ${err.message}`);
-    });
-    await this.subscriber.psubscribe('realtime:user:*');
-    this.subscriber.on('pmessage', (_pattern, channel, rawMessage) => {
-      const userId = channel.replace('realtime:user:', '');
-      const listeners = this.rooms.get(userId);
-      if (!listeners || listeners.size === 0) return;
+  onModuleInit(): void {
+    void this.initSubscriber();
+  }
 
-      try {
-        const parsed = JSON.parse(rawMessage) as {
-          type: string;
-          data: Record<string, unknown>;
-          timestamp: string;
-        };
-        for (const subject of listeners) {
-          subject.next({
-            type: parsed.type,
-            data: parsed,
-          });
+  private async initSubscriber(): Promise<void> {
+    try {
+      this.subscriber = this.redis.getClient().duplicate();
+      this.subscriber.on('error', (err) => {
+        this.logger.warn(`Redis subscriber error: ${err.message}`);
+      });
+      await this.subscriber.psubscribe('realtime:user:*');
+      this.subscriber.on('pmessage', (_pattern, channel, rawMessage) => {
+        const userId = channel.replace('realtime:user:', '');
+        const listeners = this.rooms.get(userId);
+        if (!listeners || listeners.size === 0) return;
+
+        try {
+          const parsed = JSON.parse(rawMessage) as {
+            type: string;
+            data: Record<string, unknown>;
+            timestamp: string;
+          };
+          for (const subject of listeners) {
+            subject.next({
+              type: parsed.type,
+              data: parsed,
+            });
+          }
+        } catch {
+          // Ignore malformed pubsub messages
         }
-      } catch {
-        // Ignore malformed pubsub messages
-      }
-    });
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Realtime Redis subscriber init failed: ${msg}`);
+    }
   }
 
   async onModuleDestroy(): Promise<void> {

@@ -38,13 +38,18 @@ export class ReconciliationService implements OnModuleInit {
     @Optional() private readonly metrics?: MetricsService,
   ) {}
 
-  async onModuleInit(): Promise<void> {
+  onModuleInit(): void {
     if (process.env.NODE_ENV !== 'test') {
-      await this.queue.upsertJobScheduler(
-        'nightly-reconciliation',
-        { pattern: '0 2 * * *' },
-        { name: 'run-reconciliation', data: {} },
-      );
+      void this.queue
+        .upsertJobScheduler(
+          'nightly-reconciliation',
+          { pattern: '0 2 * * *' },
+          { name: 'run-reconciliation', data: {} },
+        )
+        .catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          console.warn(`Reconciliation scheduler registration failed: ${msg}`);
+        });
     }
   }
 
