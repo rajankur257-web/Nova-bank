@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Activity,
   ArrowDownLeft,
   ArrowUpRight,
   CreditCard,
@@ -11,6 +12,8 @@ import {
   PieChart,
   Plus,
   Send,
+  ShieldCheck,
+  Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -100,6 +103,7 @@ function AnimatedBalance({ targetPaise }: { targetPaise: bigint }) {
 export default function DashboardPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [revealBalance, setRevealBalance] = useState(false);
   const [revealNumbers, setRevealNumbers] = useState(false);
   const [openModal, setOpenModal] = useState(false);
   const [newAccountType, setNewAccountType] = useState<'savings' | 'current'>('savings');
@@ -141,6 +145,15 @@ export default function DashboardPage() {
   const accounts = accountsQuery.data?.accounts ?? [];
   const totalBalancePaise = accounts.reduce((sum, acc) => sum + BigInt(acc.balancePaise), 0n);
   const limits = accountsQuery.data?.limits;
+  const recentTxs = recentTxQuery.data?.transactions ?? [];
+  const recentCreditsPaise = recentTxs.reduce(
+    (sum, tx) => (tx.direction === 'credit' ? sum + BigInt(tx.amountPaise) : sum),
+    0n,
+  );
+  const recentDebitsPaise = recentTxs.reduce(
+    (sum, tx) => (tx.direction === 'debit' ? sum + BigInt(tx.amountPaise) : sum),
+    0n,
+  );
 
   return (
     <AppShell title="Dashboard">
@@ -179,6 +192,7 @@ export default function DashboardPage() {
         <Card className="relative overflow-hidden border-emerald-400/20 bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-950 text-white shadow-xl lg:col-span-2">
           <div className="animate-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
           <div className="animate-float-slow pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-500/20 blur-2xl" />
+          <div className="animate-float-slow pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-sky-500/15 blur-2xl" />
           <CardHeader className="relative">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -194,15 +208,37 @@ export default function DashboardPage() {
                 {accountsQuery.isLoading ? (
                   <Skeleton className="mt-2 h-10 w-52 bg-white/15" />
                 ) : (
-                  <div
+                  <button
+                    type="button"
                     data-testid="total-balance"
-                    className="tabular-money mt-1 text-3xl font-bold tracking-tight text-white sm:text-4xl"
+                    onClick={() => setRevealBalance((prev) => !prev)}
+                    className="group mt-1 flex items-center gap-3 rounded-xl text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                    aria-label={revealBalance ? 'Hide balance' : 'Click to reveal balance'}
                   >
-                    <AnimatedBalance targetPaise={totalBalancePaise} />
-                  </div>
+                    <span className="tabular-money text-3xl font-bold tracking-tight text-white transition-all duration-300 sm:text-4xl">
+                      {revealBalance ? (
+                        <AnimatedBalance targetPaise={totalBalancePaise} />
+                      ) : (
+                        '₹ ••••••'
+                      )}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200 transition-all duration-200 group-hover:scale-105 group-hover:bg-white/20">
+                      {revealBalance ? (
+                        <>
+                          <EyeOff className="h-3.5 w-3.5" />
+                          Hide
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="h-3.5 w-3.5" />
+                          Click to view
+                        </>
+                      )}
+                    </span>
+                  </button>
                 )}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -273,6 +309,81 @@ export default function DashboardPage() {
         </Card>
       </div>
 
+      {/* Animated Quick Stats Strip */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card
+          style={{ animationDelay: '60ms' }}
+          className="animate-fade-up group transition-all duration-300 hover:-translate-y-1 hover:border-[var(--accent)]/40 hover:shadow-md"
+        >
+          <CardContent className="flex items-center justify-between py-4">
+            <div>
+              <div className="text-xs text-[var(--muted-foreground)]">Active Accounts</div>
+              <div className="tabular-money mt-1 text-xl font-bold">
+                {accounts.filter((a) => a.status === 'active').length}
+              </div>
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)]/12 text-[var(--accent)] transition-transform duration-200 group-hover:scale-110">
+              <Wallet className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card
+          style={{ animationDelay: '120ms' }}
+          className="animate-fade-up group transition-all duration-300 hover:-translate-y-1 hover:border-emerald-500/40 hover:shadow-md"
+        >
+          <CardContent className="flex items-center justify-between py-4">
+            <div>
+              <div className="text-xs text-[var(--muted-foreground)]">Recent Inflow</div>
+              <div className="tabular-money mt-1 text-xl font-bold text-emerald-600 dark:text-emerald-400">
+                {revealBalance ? `+${formatPaise(recentCreditsPaise, 'INR')}` : '+₹ ••••'}
+              </div>
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 transition-transform duration-200 group-hover:scale-110 dark:text-emerald-400">
+              <ArrowDownLeft className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card
+          style={{ animationDelay: '180ms' }}
+          className="animate-fade-up group transition-all duration-300 hover:-translate-y-1 hover:border-[var(--accent)]/40 hover:shadow-md"
+        >
+          <CardContent className="flex items-center justify-between py-4">
+            <div>
+              <div className="text-xs text-[var(--muted-foreground)]">Recent Outflow</div>
+              <div className="tabular-money mt-1 text-xl font-bold">
+                {revealBalance ? `-${formatPaise(recentDebitsPaise, 'INR')}` : '-₹ ••••'}
+              </div>
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--muted)] text-[var(--foreground)] transition-transform duration-200 group-hover:scale-110">
+              <ArrowUpRight className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card
+          style={{ animationDelay: '240ms' }}
+          className="animate-fade-up group transition-all duration-300 hover:-translate-y-1 hover:border-[var(--accent)]/40 hover:shadow-md"
+        >
+          <CardContent className="flex items-center justify-between py-4">
+            <div>
+              <div className="text-xs text-[var(--muted-foreground)]">Account Security</div>
+              <div className="mt-1 flex items-center gap-1.5 text-sm font-bold">
+                <span>{user?.mfaEnabled ? '2FA Protected' : 'Password + KYC'}</span>
+              </div>
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)]/12 text-[var(--accent)] transition-transform duration-200 group-hover:scale-110">
+              {user?.mfaEnabled ? (
+                <ShieldCheck className="h-5 w-5" />
+              ) : (
+                <Activity className="h-5 w-5" />
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
       {/* Accounts Grid */}
       <section aria-label="Accounts" className="space-y-3">
         <h2 className="text-base font-semibold">Your Accounts</h2>
@@ -309,7 +420,16 @@ export default function DashboardPage() {
                         {acc.type} Account
                       </CardDescription>
                       <CardTitle className="tabular-money mt-1 text-2xl">
-                        {formatPaise(acc.balancePaise, acc.currency)}
+                        <button
+                          type="button"
+                          onClick={() => setRevealBalance((prev) => !prev)}
+                          className="cursor-pointer text-left transition-opacity hover:opacity-80"
+                          aria-label={
+                            revealBalance ? 'Hide account balance' : 'Reveal account balance'
+                          }
+                        >
+                          {revealBalance ? formatPaise(acc.balancePaise, acc.currency) : '₹ ••••••'}
+                        </button>
                       </CardTitle>
                     </div>
                     <Badge
