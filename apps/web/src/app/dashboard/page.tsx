@@ -13,7 +13,7 @@ import {
   Send,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -59,6 +59,42 @@ interface TransactionItem {
   amountPaise: string;
   currency: 'INR';
   createdAt: string;
+}
+
+function AnimatedBalance({ targetPaise }: { targetPaise: bigint }) {
+  const [displayPaise, setDisplayPaise] = useState<bigint>(targetPaise);
+  const prevRef = useRef<bigint>(0n);
+
+  useEffect(() => {
+    const start = prevRef.current;
+    const end = targetPaise;
+    if (start === end) {
+      setDisplayPaise(end);
+      return;
+    }
+
+    const duration = 650;
+    const startTime = performance.now();
+    let frameId = 0;
+
+    const tick = (now: number) => {
+      const progress = Math.min((now - startTime) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const current = start + BigInt(Math.round(Number(end - start) * eased));
+      setDisplayPaise(current);
+      if (progress < 1) {
+        frameId = requestAnimationFrame(tick);
+      } else {
+        setDisplayPaise(end);
+        prevRef.current = end;
+      }
+    };
+
+    frameId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameId);
+  }, [targetPaise]);
+
+  return <>{formatPaise(displayPaise, 'INR')}</>;
 }
 
 export default function DashboardPage() {
@@ -140,15 +176,21 @@ export default function DashboardPage() {
 
       {/* Top Portfolio Balance + Quick Actions */}
       <div className="animate-fade-up grid gap-4 lg:grid-cols-3">
-        <Card className="relative overflow-hidden border-emerald-400/20 bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-950 text-white shadow-lg lg:col-span-2">
+        <Card className="relative overflow-hidden border-emerald-400/20 bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-950 text-white shadow-xl lg:col-span-2">
           <div className="animate-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-          <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-500/15 blur-2xl" />
+          <div className="animate-float-slow pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-500/20 blur-2xl" />
           <CardHeader className="relative">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <CardDescription className="text-slate-300">
-                  Total Portfolio Balance (INR)
-                </CardDescription>
+                <div className="flex items-center gap-2">
+                  <CardDescription className="text-slate-300">
+                    Total Portfolio Balance (INR)
+                  </CardDescription>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+                    <span className="animate-beacon h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    Live
+                  </span>
+                </div>
                 {accountsQuery.isLoading ? (
                   <Skeleton className="mt-2 h-10 w-52 bg-white/15" />
                 ) : (
@@ -156,7 +198,7 @@ export default function DashboardPage() {
                     data-testid="total-balance"
                     className="tabular-money mt-1 text-3xl font-bold tracking-tight text-white sm:text-4xl"
                   >
-                    {formatPaise(totalBalancePaise, 'INR')}
+                    <AnimatedBalance targetPaise={totalBalancePaise} />
                   </div>
                 )}
               </div>
@@ -203,27 +245,27 @@ export default function DashboardPage() {
             <CardTitle className="text-base">Quick Actions</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-2.5">
-            <Link href="/send">
+            <Link href="/send" className="group">
               <Button variant="accent" className="w-full justify-start whitespace-nowrap">
-                <Send className="h-4 w-4 shrink-0" />
+                <Send className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 Send Money
               </Button>
             </Link>
-            <Link href="/cards">
+            <Link href="/cards" className="group">
               <Button variant="outline" className="w-full justify-start">
-                <CreditCard className="h-4 w-4" />
+                <CreditCard className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />
                 Cards
               </Button>
             </Link>
-            <Link href="/statements">
+            <Link href="/statements" className="group">
               <Button variant="outline" className="w-full justify-start">
-                <FileText className="h-4 w-4" />
+                <FileText className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />
                 Statements
               </Button>
             </Link>
-            <Link href="/insights">
+            <Link href="/insights" className="group">
               <Button variant="outline" className="w-full justify-start">
-                <PieChart className="h-4 w-4" />
+                <PieChart className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />
                 Insights
               </Button>
             </Link>
@@ -253,11 +295,12 @@ export default function DashboardPage() {
           </Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {accounts.map((acc) => (
+            {accounts.map((acc, idx) => (
               <Card
                 key={acc.id}
                 data-testid={`account-card-${acc.accountNumber}`}
-                className="hover:-translate-y-0.5 hover:border-[var(--accent)]/40 hover:shadow-md"
+                style={{ animationDelay: `${idx * 90}ms` }}
+                className="animate-fade-up group transition-all duration-300 hover:-translate-y-1 hover:border-[var(--accent)]/50 hover:shadow-lg"
               >
                 <CardHeader>
                   <div className="flex items-start justify-between gap-2">
@@ -277,7 +320,11 @@ export default function DashboardPage() {
                             ? 'destructive'
                             : 'secondary'
                       }
+                      className="gap-1.5"
                     >
+                      {acc.status === 'active' && (
+                        <span className="animate-beacon h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      )}
                       {acc.status}
                     </Badge>
                   </div>
@@ -286,8 +333,14 @@ export default function DashboardPage() {
                   <span className="font-mono">
                     {revealNumbers ? acc.accountNumber : maskAccountNumber(acc.accountNumber)}
                   </span>
-                  <Link href={`/transactions?accountId=${acc.id}`} className="underline">
+                  <Link
+                    href={`/transactions?accountId=${acc.id}`}
+                    className="inline-flex items-center gap-1 font-medium text-[var(--foreground)] underline-offset-4 hover:underline"
+                  >
                     View ledger
+                    <span className="transition-transform duration-200 group-hover:translate-x-1">
+                      →
+                    </span>
                   </Link>
                 </CardContent>
               </Card>
@@ -328,17 +381,18 @@ export default function DashboardPage() {
             </p>
           ) : (
             <ul className="divide-y divide-[var(--border)]">
-              {(recentTxQuery.data?.transactions ?? []).map((tx) => (
+              {(recentTxQuery.data?.transactions ?? []).map((tx, idx) => (
                 <li
                   key={tx.id}
-                  className="flex items-center justify-between gap-3 rounded-lg px-2 py-3 text-sm transition-colors hover:bg-[var(--muted)]/50"
+                  style={{ animationDelay: `${idx * 55}ms` }}
+                  className="animate-fade-up group flex items-center justify-between gap-3 rounded-xl px-3 py-3 text-sm transition-all duration-200 hover:translate-x-1 hover:bg-[var(--muted)]/50"
                 >
                   <div className="flex items-center gap-3">
                     <div
                       className={
                         tx.direction === 'credit'
-                          ? 'rounded-full bg-emerald-500/15 p-2 text-emerald-600 dark:text-emerald-400'
-                          : 'rounded-full bg-slate-500/15 p-2 text-slate-600 dark:text-slate-300'
+                          ? 'rounded-full bg-emerald-500/15 p-2 text-emerald-600 transition-transform duration-200 group-hover:scale-110 dark:text-emerald-400'
+                          : 'rounded-full bg-slate-500/15 p-2 text-slate-600 transition-transform duration-200 group-hover:scale-110 dark:text-slate-300'
                       }
                     >
                       {tx.direction === 'credit' ? (
