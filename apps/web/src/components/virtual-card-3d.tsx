@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 export interface VirtualCard3DProps {
   id: string;
   last4: string;
-  cardToken: string;
+  cardToken?: string;
   status: 'active' | 'frozen' | 'cancelled';
   createdAt?: string;
   cardholderName?: string;
@@ -46,7 +46,7 @@ function formatExpiry(createdAt?: string): string {
 export function VirtualCard3D({
   id,
   last4,
-  cardToken,
+  cardToken: _cardToken,
   status,
   createdAt,
   cardholderName = 'NOVABANK MEMBER',
@@ -175,18 +175,15 @@ export function VirtualCard3D({
               </div>
 
               {/* EMV Chip Row */}
-              <div className="relative flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="relative h-8 w-11 overflow-hidden rounded-md border border-amber-200/50 bg-gradient-to-br from-amber-200/90 via-amber-300/70 to-amber-500/80 shadow-inner">
-                    <div className="absolute inset-x-0 top-1/2 h-px bg-amber-900/30" />
-                    <div className="absolute inset-y-0 left-1/3 w-px bg-amber-900/30" />
-                    <div className="absolute inset-y-0 right-1/3 w-px bg-amber-900/30" />
-                  </div>
-                  <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-slate-300">
-                    Platinum Virtual
-                  </span>
+              <div className="relative flex items-center gap-3">
+                <div className="relative h-8 w-11 overflow-hidden rounded-md border border-amber-200/50 bg-gradient-to-br from-amber-200/90 via-amber-300/70 to-amber-500/80 shadow-inner">
+                  <div className="absolute inset-x-0 top-1/2 h-px bg-amber-900/30" />
+                  <div className="absolute inset-y-0 left-1/3 w-px bg-amber-900/30" />
+                  <div className="absolute inset-y-0 right-1/3 w-px bg-amber-900/30" />
                 </div>
-                <span className="text-[10px] text-slate-400">Click to flip</span>
+                <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-slate-300">
+                  Platinum Virtual
+                </span>
               </div>
 
               {/* Card Number */}
@@ -244,10 +241,10 @@ export function VirtualCard3D({
                 </div>
               </div>
 
-              {/* Token Footer */}
+              {/* Clean Bank Footer */}
               <div className="flex items-center justify-between px-6 text-[10px] text-slate-400">
-                <span className="font-mono">Token: {cardToken.slice(0, 18)}…</span>
-                <span>Tokenized preview · Click to flip</span>
+                <span>NovaBank · Virtual Debit</span>
+                <span>24/7 Card Support</span>
               </div>
             </div>
           </div>

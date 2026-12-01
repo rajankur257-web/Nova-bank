@@ -234,9 +234,6 @@ export default function CardsPage() {
           {cards.map((card) => {
             const frozen = card.status === 'frozen';
             const linkedAccount = accounts.find((acc) => acc.id === card.accountId);
-            const issuedDate = new Date(card.createdAt).toLocaleDateString('en-IN', {
-              dateStyle: 'medium',
-            });
             return (
               <Card
                 key={card.id}
@@ -266,14 +263,6 @@ export default function CardsPage() {
                           ? `${linkedAccount.type.toUpperCase()} ${maskAccountNumber(linkedAccount.accountNumber)}`
                           : 'Primary Account'}
                       </div>
-                    </div>
-                    <div>
-                      <div className="text-[var(--muted-foreground)]">Customer Email</div>
-                      <div className="truncate font-medium">{user?.email || '—'}</div>
-                    </div>
-                    <div>
-                      <div className="text-[var(--muted-foreground)]">Issued On</div>
-                      <div className="font-medium">{issuedDate}</div>
                     </div>
                     <div>
                       <div className="text-[var(--muted-foreground)]">Daily Limit</div>

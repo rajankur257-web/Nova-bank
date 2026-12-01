@@ -48,6 +48,9 @@ export default function LoginPage() {
         },
       });
       setSession(data.user, data.accessToken, data.refreshToken);
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem('novabank:justLoggedIn', '1');
+      }
       router.push('/dashboard');
     } catch (err) {
       if (err instanceof ApiClientError && err.code === 'MFA_REQUIRED') {

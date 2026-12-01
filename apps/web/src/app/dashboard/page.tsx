@@ -106,6 +106,18 @@ export default function DashboardPage() {
   const [revealBalance, setRevealBalance] = useState(false);
   const [revealNumbers, setRevealNumbers] = useState(false);
   const [selectedAccountId, setSelectedAccountId] = useState('');
+  const [showVaultWelcome, setShowVaultWelcome] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.sessionStorage.getItem('novabank:justLoggedIn') === '1') {
+      window.sessionStorage.removeItem('novabank:justLoggedIn');
+      setShowVaultWelcome(true);
+      const timer = window.setTimeout(() => setShowVaultWelcome(false), 1150);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, []);
   const [openModal, setOpenModal] = useState(false);
   const [newAccountType, setNewAccountType] = useState<'savings' | 'current'>('savings');
   const [openError, setOpenError] = useState<string | null>(null);
@@ -159,6 +171,25 @@ export default function DashboardPage() {
 
   return (
     <AppShell title="Dashboard">
+      {showVaultWelcome && (
+        <div
+          aria-hidden="true"
+          className="animate-vault-curtain pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md"
+        >
+          <div className="flex flex-col items-center gap-3 rounded-3xl border border-emerald-400/30 bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-950 px-8 py-6 text-center text-white shadow-2xl">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300 ring-4 ring-emerald-500/20">
+              <ShieldCheck className="h-6 w-6" />
+            </div>
+            <div className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">
+              Vault Unlocked
+            </div>
+            <div className="text-lg font-bold tracking-tight">
+              Welcome back{user?.fullName ? `, ${user.fullName}` : ''}
+            </div>
+          </div>
+        </div>
+      )}
+
       {limits?.kycLimited && (
         <Alert variant="warning" className="flex flex-wrap items-center justify-between gap-3">
           <span>

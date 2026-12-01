@@ -363,7 +363,7 @@ export function AppShell({
             </section>
           )}
 
-          <main key={pathname} className="animate-fade-up flex-1 space-y-6 p-4 sm:p-6">
+          <main key={pathname} className="animate-page-enter flex-1 space-y-6 p-4 sm:p-6">
             {liveBanner && (
               <Alert variant="info" className="flex items-center justify-between gap-3">
                 <span>{liveBanner}</span>
