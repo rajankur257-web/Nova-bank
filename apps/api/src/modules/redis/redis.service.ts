@@ -15,7 +15,7 @@ export class RedisService implements OnModuleDestroy {
 
   constructor(configService: ConfigService) {
     const redisUrl = configService.getOrThrow<string>('REDIS_URL');
-    const useTls = redisUrl.startsWith('rediss://');
+    const useTls = redisUrl.startsWith('rediss://') || redisUrl.includes('.upstash.io');
 
     this.client = new Redis(redisUrl, {
       ...(useTls ? { tls: {} } : {}),

@@ -28,17 +28,25 @@ export class HealthController {
   @ApiOperation({ summary: 'Readiness probe' })
   @ApiResponse({ status: 200, description: 'Service is ready to accept traffic' })
   async ready() {
+    const withTimeout = <T>(promise: Promise<T>, ms = 3000): Promise<T> =>
+      Promise.race([
+        promise,
+        new Promise<T>((_resolve, reject) =>
+          setTimeout(() => reject(new Error('Healthcheck timeout')), ms),
+        ),
+      ]);
+
     let dbUp: boolean;
     let redisUp: boolean;
     try {
-      await this.prisma.$queryRaw`SELECT 1`;
+      await withTimeout(this.prisma.$queryRaw`SELECT 1`);
       dbUp = true;
     } catch {
       dbUp = false;
     }
 
     try {
-      const pong = await this.redis.ping();
+      const pong = await withTimeout(this.redis.ping());
       redisUp = pong === 'PONG';
     } catch {
       redisUp = false;

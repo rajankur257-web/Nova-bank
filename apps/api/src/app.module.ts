@@ -109,7 +109,9 @@ export const LOG_REDACT_PATHS = [
             port: Number(parsed.port || 6379),
             ...(parsed.password ? { password: parsed.password } : {}),
             ...(parsed.username ? { username: parsed.username } : {}),
-            ...(parsed.protocol === 'rediss:' ? { tls: {} } : {}),
+            ...(parsed.protocol === 'rediss:' || parsed.hostname.includes('.upstash.io')
+              ? { tls: {} }
+              : {}),
             keepAlive: 30_000,
             enableReadyCheck: false,
             connectTimeout: 10_000,
