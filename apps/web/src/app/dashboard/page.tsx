@@ -107,7 +107,7 @@ export default function DashboardPage() {
   const limits = accountsQuery.data?.limits;
 
   return (
-    <AppShell title="Customer Dashboard">
+    <AppShell title="Dashboard">
       {limits?.kycLimited && (
         <Alert variant="warning" className="flex flex-wrap items-center justify-between gap-3">
           <span>
@@ -255,7 +255,11 @@ export default function DashboardPage() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {accounts.map((acc) => (
-              <Card key={acc.id} data-testid={`account-card-${acc.accountNumber}`}>
+              <Card
+                key={acc.id}
+                data-testid={`account-card-${acc.accountNumber}`}
+                className="hover:-translate-y-0.5 hover:border-[var(--accent)]/40 hover:shadow-md"
+              >
                 <CardHeader>
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -326,7 +330,10 @@ export default function DashboardPage() {
           ) : (
             <ul className="divide-y divide-[var(--border)]">
               {(recentTxQuery.data?.transactions ?? []).map((tx) => (
-                <li key={tx.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                <li
+                  key={tx.id}
+                  className="flex items-center justify-between gap-3 rounded-lg px-2 py-3 text-sm transition-colors hover:bg-[var(--muted)]/50"
+                >
                   <div className="flex items-center gap-3">
                     <div
                       className={

@@ -143,10 +143,10 @@ export function AppShell({
             href={item.href}
             onClick={() => setMobileMenuOpen(false)}
             className={cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+              'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200',
               active
-                ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
-                : 'text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]',
+                ? 'bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm'
+                : 'text-[var(--muted-foreground)] hover:translate-x-0.5 hover:bg-[var(--muted)] hover:text-[var(--foreground)]',
             )}
           >
             <Icon className="h-4 w-4 shrink-0" />
@@ -182,15 +182,15 @@ export function AppShell({
     <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
       <div className="mx-auto flex min-h-screen max-w-7xl">
         {/* Desktop Sidebar */}
-        <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-[var(--border)] bg-[var(--card)] p-5 lg:flex">
+        <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-[var(--border)] bg-[var(--card)]/90 p-5 backdrop-blur-md lg:flex">
           <div className="space-y-6">
-            <Link href="/dashboard" className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)]">
+            <Link href="/dashboard" className="group flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm transition-transform duration-200 group-hover:scale-105">
                 <Landmark className="h-5 w-5" />
               </div>
               <div>
                 <div className="text-base font-bold tracking-tight">NovaBank</div>
-                <div className="text-[11px] text-[var(--muted-foreground)]">Simulated INR</div>
+                <div className="text-[11px] text-[var(--muted-foreground)]">Digital Banking</div>
               </div>
             </Link>
             {navContent}
@@ -198,10 +198,24 @@ export function AppShell({
 
           <div className="space-y-3 border-t border-[var(--border)] pt-4">
             {user && (
-              <div className="rounded-lg bg-[var(--muted)] p-3 text-xs">
-                <div className="font-semibold text-[var(--foreground)]">{user.fullName}</div>
-                <div className="truncate text-[var(--muted-foreground)]">{user.email}</div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--muted)]/60 p-3 text-xs">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 font-semibold text-[var(--accent)]">
+                    {user.fullName
+                      .split(' ')
+                      .map((part) => part[0])
+                      .join('')
+                      .slice(0, 2)
+                      .toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-[var(--foreground)]">
+                      {user.fullName}
+                    </div>
+                    <div className="truncate text-[var(--muted-foreground)]">{user.email}</div>
+                  </div>
+                </div>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
                   <Badge variant={user.kycStatus === 'approved' ? 'success' : 'warning'}>
                     KYC: {user.kycStatus}
                   </Badge>
@@ -251,7 +265,7 @@ export function AppShell({
 
         {/* Main Workspace */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--card)] px-4 sm:px-6">
+          <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--card)]/85 px-4 backdrop-blur-md sm:px-6">
             <div className="flex items-center gap-3">
               <Button
                 variant="ghost"
@@ -273,7 +287,7 @@ export function AppShell({
                 <span
                   className={cn(
                     'h-2 w-2 rounded-full',
-                    sseConnected ? 'bg-emerald-500' : 'bg-slate-400',
+                    sseConnected ? 'animate-beacon bg-emerald-500' : 'bg-slate-400',
                   )}
                 />
                 {sseConnected ? 'Live sync' : 'Connecting'}
@@ -310,7 +324,7 @@ export function AppShell({
           {notificationsOpen && (
             <section
               aria-label="Notifications"
-              className="border-b border-[var(--border)] bg-[var(--card)] px-6 py-4"
+              className="animate-fade-up border-b border-[var(--border)] bg-[var(--card)] px-6 py-4"
             >
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="text-sm font-semibold">Recent Notifications</h2>
@@ -349,7 +363,7 @@ export function AppShell({
             </section>
           )}
 
-          <main className="flex-1 space-y-6 p-4 sm:p-6">
+          <main key={pathname} className="animate-fade-up flex-1 space-y-6 p-4 sm:p-6">
             {liveBanner && (
               <Alert variant="info" className="flex items-center justify-between gap-3">
                 <span>{liveBanner}</span>

@@ -1,11 +1,12 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, SlidersHorizontal } from 'lucide-react';
+import { CreditCard, Plus, ShieldCheck, SlidersHorizontal, UserCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { AppShell } from '@/components/app-shell';
 import { VirtualCard3D } from '@/components/virtual-card-3d';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
@@ -123,12 +124,46 @@ export default function CardsPage() {
     updateLimitsMutation.mutate();
   }
 
+  const cards = cardsQuery.data?.items ?? [];
+  const activeCardsCount = cards.filter((c) => c.status === 'active').length;
+
   return (
     <AppShell title="Virtual Cards">
       {error && (
         <Alert variant="destructive" role="alert">
           {error}
         </Alert>
+      )}
+
+      {/* Customer & Cardholder Summary */}
+      {user && (
+        <Card className="border-emerald-500/20 bg-gradient-to-r from-[var(--card)] via-[var(--card)] to-emerald-500/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-4 py-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)]/15 text-[var(--accent)]">
+                <UserCheck className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-sm font-semibold">{user.fullName}</div>
+                <div className="text-xs text-[var(--muted-foreground)]">{user.email}</div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <Badge variant={user.kycStatus === 'approved' ? 'success' : 'warning'}>
+                KYC: {user.kycStatus}
+              </Badge>
+              <Badge variant={user.mfaEnabled ? 'success' : 'secondary'}>
+                <ShieldCheck className="mr-1 h-3 w-3" />
+                MFA: {user.mfaEnabled ? 'Enabled' : 'Off'}
+              </Badge>
+              <Badge variant="outline">
+                <CreditCard className="mr-1 h-3 w-3" />
+                {activeCardsCount} Active / {cards.length} Total
+              </Badge>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       <Card>
@@ -170,21 +205,47 @@ export default function CardsPage() {
           <Skeleton className="h-48 w-full" />
           <Skeleton className="h-48 w-full" />
         </div>
-      ) : (cardsQuery.data?.items ?? []).length === 0 ? (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-[var(--muted-foreground)]">
-            No virtual cards issued yet. Issue one above to control freeze state and spend limits.
+      ) : cards.length === 0 ? (
+        <Card className="overflow-hidden">
+          <CardContent className="grid items-center gap-6 py-8 md:grid-cols-2">
+            <VirtualCard3D
+              id={user?.id || 'preview-card'}
+              last4="0000"
+              cardToken="tok_preview_pending"
+              status="active"
+              cardholderName={user?.fullName || 'NOVABANK MEMBER'}
+              showControls={false}
+            />
+            <div className="space-y-3 text-sm">
+              <div className="font-semibold">No virtual cards issued yet</div>
+              <p className="text-[var(--muted-foreground)]">
+                Issue your first virtual debit card linked to your account to view its card number,
+                expiry date, CVV, and real-time spend controls.
+              </p>
+              <Button
+                variant="accent"
+                disabled={!issueAccountId || issueCardMutation.isPending}
+                onClick={() => issueCardMutation.mutate()}
+              >
+                <Plus className="h-4 w-4" />
+                {issueCardMutation.isPending ? 'Issuing...' : 'Issue Your First Card'}
+              </Button>
+            </div>
           </CardContent>
         </Card>
       ) : (
         <div className="animate-fade-up grid gap-6 md:grid-cols-2">
-          {(cardsQuery.data?.items ?? []).map((card) => {
+          {cards.map((card) => {
             const frozen = card.status === 'frozen';
+            const linkedAccount = accounts.find((acc) => acc.id === card.accountId);
+            const issuedDate = new Date(card.createdAt).toLocaleDateString('en-IN', {
+              dateStyle: 'medium',
+            });
             return (
               <Card
                 key={card.id}
                 data-testid={`card-tile-${card.last4}`}
-                className="overflow-hidden transition-shadow duration-300 hover:shadow-lg"
+                className="overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg"
               >
                 <CardContent className="space-y-4 pt-5">
                   <VirtualCard3D
@@ -197,7 +258,27 @@ export default function CardsPage() {
                     showControls
                   />
 
-                  <div className="grid grid-cols-2 gap-3 rounded-lg bg-[var(--muted)] p-3 text-xs">
+                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--border)] bg-[var(--muted)]/50 p-3.5 text-xs">
+                    <div>
+                      <div className="text-[var(--muted-foreground)]">Cardholder</div>
+                      <div className="truncate font-semibold">{user?.fullName || 'Member'}</div>
+                    </div>
+                    <div>
+                      <div className="text-[var(--muted-foreground)]">Linked Account</div>
+                      <div className="font-mono font-semibold">
+                        {linkedAccount
+                          ? `${linkedAccount.type.toUpperCase()} ${maskAccountNumber(linkedAccount.accountNumber)}`
+                          : 'Primary Account'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[var(--muted-foreground)]">Customer Email</div>
+                      <div className="truncate font-medium">{user?.email || '—'}</div>
+                    </div>
+                    <div>
+                      <div className="text-[var(--muted-foreground)]">Issued On</div>
+                      <div className="font-medium">{issuedDate}</div>
+                    </div>
                     <div>
                       <div className="text-[var(--muted-foreground)]">Daily Limit</div>
                       <div className="tabular-money font-semibold">
