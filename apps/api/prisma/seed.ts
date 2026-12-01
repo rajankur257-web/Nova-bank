@@ -55,157 +55,150 @@ async function main() {
     type: argon2.argon2id,
   });
 
-  await prisma.$transaction(async (tx) => {
-    const cashIn = await tx.account.create({
-      data: {
-        isSystem: true,
-        systemKey: 'cash_in',
-        type: 'system_cash_in',
-        status: 'active',
-        accountNumber: 'SYS-CASH-IN',
-        currency: 'INR',
-        balancePaise: 0n,
-      },
-    });
-
-    await tx.account.createMany({
-      data: [
-        {
-          isSystem: true,
-          systemKey: 'cash_out',
-          type: 'system_cash_out',
-          status: 'active',
-          accountNumber: 'SYS-CASH-OUT',
-          currency: 'INR',
-          balancePaise: 0n,
-        },
-        {
-          isSystem: true,
-          systemKey: 'fees',
-          type: 'system_fees',
-          status: 'active',
-          accountNumber: 'SYS-FEES',
-          currency: 'INR',
-          balancePaise: 0n,
-        },
-        {
-          isSystem: true,
-          systemKey: 'suspense',
-          type: 'system_suspense',
-          status: 'active',
-          accountNumber: 'SYS-SUSPENSE',
-          currency: 'INR',
-          balancePaise: 0n,
-        },
-      ],
-    });
-
-    const admin = await tx.user.create({
-      data: {
-        email: 'admin@novabank.test',
-        passwordHash: adminPasswordHash,
-        fullName: 'NovaBank Operations Admin',
-        role: 'admin',
-        kycStatus: 'approved',
-      },
-    });
-
-    const demoCustomers = [
-      {
-        email: 'aarav@novabank.test',
-        fullName: 'Aarav Sharma',
-        kycStatus: 'approved' as const,
-        accountNumber: '400010000019',
-        openingBalancePaise: 5_000_000n,
-      },
-      {
-        email: 'diya@novabank.test',
-        fullName: 'Diya Patel',
-        kycStatus: 'approved' as const,
-        accountNumber: '400010000027',
-        openingBalancePaise: 2_500_000n,
-      },
-      {
-        email: 'rohan@novabank.test',
-        fullName: 'Rohan Verma',
-        kycStatus: 'pending' as const,
-        accountNumber: '400010000035',
-        openingBalancePaise: 1_000_000n,
-      },
-    ];
-
-    let totalSeededPaise = 0n;
-
-    for (const customer of demoCustomers) {
-      const user = await tx.user.create({
+  await prisma.$transaction(
+    async (tx) => {
+      const cashIn = await tx.account.create({
         data: {
-          email: customer.email,
-          passwordHash: demoPasswordHash,
-          fullName: customer.fullName,
-          role: 'customer',
-          kycStatus: customer.kycStatus,
+          isSystem: true,
+          systemKey: 'cash_in',
+          type: 'system_cash_in',
+          status: 'active',
+          accountNumber: 'SYS-CASH-IN',
+          currency: 'INR',
+          balancePaise: 0n,
         },
       });
 
-      const account = await tx.account.create({
-        data: {
-          userId: user.id,
-          isSystem: false,
-          type: 'savings',
-          status: 'active',
-          accountNumber: customer.accountNumber,
-          currency: 'INR',
-          balancePaise: customer.openingBalancePaise,
-        },
-      });
-
-      await tx.ledgerJournal.create({
-        data: {
-          reference: `seed_open_${customer.accountNumber}`,
-          description: `Opening simulated deposit for ${customer.fullName}`,
-          entries: {
-            create: [
-              {
-                accountId: cashIn.id,
-                direction: 'debit',
-                amountPaise: customer.openingBalancePaise,
-                currency: 'INR',
-              },
-              {
-                accountId: account.id,
-                direction: 'credit',
-                amountPaise: customer.openingBalancePaise,
-                currency: 'INR',
-              },
-            ],
+      await tx.account.createMany({
+        data: [
+          {
+            isSystem: true,
+            systemKey: 'cash_out',
+            type: 'system_cash_out',
+            status: 'active',
+            accountNumber: 'SYS-CASH-OUT',
+            currency: 'INR',
+            balancePaise: 0n,
           },
+          {
+            isSystem: true,
+            systemKey: 'fees',
+            type: 'system_fees',
+            status: 'active',
+            accountNumber: 'SYS-FEES',
+            currency: 'INR',
+            balancePaise: 0n,
+          },
+          {
+            isSystem: true,
+            systemKey: 'suspense',
+            type: 'system_suspense',
+            status: 'active',
+            accountNumber: 'SYS-SUSPENSE',
+            currency: 'INR',
+            balancePaise: 0n,
+          },
+        ],
+      });
+
+      const admin = await tx.user.create({
+        data: {
+          email: 'admin@novabank.test',
+          passwordHash: adminPasswordHash,
+          fullName: 'NovaBank Operations Admin',
+          role: 'admin',
+          kycStatus: 'approved',
         },
       });
 
-      totalSeededPaise += customer.openingBalancePaise;
-    }
+      const demoCustomers = [
+        {
+          email: 'aarav@novabank.test',
+          fullName: 'Aarav Sharma',
+          kycStatus: 'approved' as const,
+          accountNumber: '400010000019',
+          openingBalancePaise: 5_000_000n,
+        },
+        {
+          email: 'diya@novabank.test',
+          fullName: 'Diya Patel',
+          kycStatus: 'approved' as const,
+          accountNumber: '400010000027',
+          openingBalancePaise: 2_500_000n,
+        },
+        {
+          email: 'rohan@novabank.test',
+          fullName: 'Rohan Verma',
+          kycStatus: 'pending' as const,
+          accountNumber: '400010000035',
+          openingBalancePaise: 1_000_000n,
+        },
+      ];
 
-    await tx.account.update({
-      where: { id: cashIn.id },
-      data: {
-        balancePaise: -totalSeededPaise,
-      },
-    });
+      let totalSeededPaise = 0n;
 
-    const genesisPayload = {
-      seededCustomers: demoCustomers.length,
-      totalSeededPaise: totalSeededPaise.toString(),
-    };
-    await tx.auditLog.create({
-      data: {
-        actorUserId: admin.id,
-        actorRole: 'admin',
-        action: 'system.seed_initialized',
-        entityType: 'system',
-        entityId: 'novabank-seed-v1',
-        payload: genesisPayload,
-        prevHash: 'GENESIS',
-        entryHash: computeAuditHash({
+      for (const customer of demoCustomers) {
+        const user = await tx.user.create({
+          data: {
+            email: customer.email,
+            passwordHash: demoPasswordHash,
+            fullName: customer.fullName,
+            role: 'customer',
+            kycStatus: customer.kycStatus,
+          },
+        });
+
+        const account = await tx.account.create({
+          data: {
+            userId: user.id,
+            isSystem: false,
+            type: 'savings',
+            status: 'active',
+            accountNumber: customer.accountNumber,
+            currency: 'INR',
+            balancePaise: customer.openingBalancePaise,
+          },
+        });
+
+        await tx.ledgerJournal.create({
+          data: {
+            reference: `seed_open_${customer.accountNumber}`,
+            description: `Opening simulated deposit for ${customer.fullName}`,
+            entries: {
+              create: [
+                {
+                  accountId: cashIn.id,
+                  direction: 'debit',
+                  amountPaise: customer.openingBalancePaise,
+                  currency: 'INR',
+                },
+                {
+                  accountId: account.id,
+                  direction: 'credit',
+                  amountPaise: customer.openingBalancePaise,
+                  currency: 'INR',
+                },
+              ],
+            },
+          },
+        });
+
+        totalSeededPaise += customer.openingBalancePaise;
+      }
+
+      await tx.account.update({
+        where: { id: cashIn.id },
+        data: {
+          balancePaise: -totalSeededPaise,
+        },
+      });
+
+      const genesisPayload = {
+        seededCustomers: demoCustomers.length,
+        totalSeededPaise: totalSeededPaise.toString(),
+      };
+      await tx.auditLog.create({
+        data: {
           actorUserId: admin.id,
           actorRole: 'admin',
           action: 'system.seed_initialized',
@@ -213,10 +206,20 @@ async function main() {
           entityId: 'novabank-seed-v1',
           payload: genesisPayload,
           prevHash: 'GENESIS',
-        }),
-      },
-    });
-  });
+          entryHash: computeAuditHash({
+            actorUserId: admin.id,
+            actorRole: 'admin',
+            action: 'system.seed_initialized',
+            entityType: 'system',
+            entityId: 'novabank-seed-v1',
+            payload: genesisPayload,
+            prevHash: 'GENESIS',
+          }),
+        },
+      });
+    },
+    { timeout: 30_000, maxWait: 10_000 },
+  );
 
   console.log('Seeded 4 system accounts, 1 admin, 3 demo customers, and balanced ledger journals.');
 }
