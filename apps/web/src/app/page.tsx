@@ -17,9 +17,9 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
-  Wifi,
 } from 'lucide-react';
 import Link from 'next/link';
+import { VirtualCard3D } from '@/components/virtual-card-3d';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -131,8 +131,9 @@ export default function HomePage() {
         {/* Hero Section */}
         <section className="hero-glow border-b border-[var(--border)]">
           <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 lg:grid-cols-12 lg:py-24">
-            <div className="space-y-6 lg:col-span-6">
+            <div className="animate-fade-up space-y-6 lg:col-span-6">
               <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-1.5 text-xs font-medium shadow-xs">
+                <span className="animate-beacon h-2 w-2 rounded-full bg-[var(--accent)]" />
                 <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
                 <span>Next-Generation Digital Banking · INR</span>
               </div>
@@ -190,51 +191,18 @@ export default function HomePage() {
             </div>
 
             {/* Layered Banking Showcase */}
-            <div id="cards" className="relative lg:col-span-6">
+            <div id="cards" className="animate-fade-up relative lg:col-span-6">
               <div className="space-y-4">
-                {/* Realistic Metallic Virtual Card */}
-                <div className="relative overflow-hidden rounded-2xl border border-emerald-400/20 bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-950 p-6 text-white shadow-xl">
-                  <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-emerald-500/20 blur-2xl" />
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Landmark className="h-5 w-5 text-emerald-400" />
-                      <span className="text-sm font-semibold tracking-wide">NovaBank</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-                        Platinum Virtual
-                      </span>
-                      <Wifi className="h-4 w-4 rotate-90 text-slate-300" />
-                    </div>
-                  </div>
-
-                  <div className="my-6 flex items-center gap-3">
-                    <div className="h-8 w-11 rounded-md border border-amber-200/40 bg-gradient-to-br from-amber-200/80 via-amber-300/60 to-amber-500/70" />
-                    <span className="text-xs uppercase tracking-widest text-slate-400">
-                      Contactless Enabled
-                    </span>
-                  </div>
-
-                  <div className="font-mono text-lg tracking-[0.22em] text-slate-100 sm:text-xl">
-                    •••• &nbsp;•••• &nbsp;•••• &nbsp;4829
-                  </div>
-
-                  <div className="mt-5 flex items-end justify-between text-xs">
-                    <div>
-                      <div className="text-[10px] uppercase tracking-wider text-slate-400">
-                        Cardholder
-                      </div>
-                      <div className="mt-0.5 font-medium tracking-wide text-slate-100">
-                        NOVABANK MEMBER
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[10px] uppercase tracking-wider text-slate-400">
-                        Valid Thru
-                      </div>
-                      <div className="mt-0.5 font-mono font-medium text-slate-100">08/29</div>
-                    </div>
-                  </div>
+                <div className="animate-float-slow">
+                  <VirtualCard3D
+                    id="hero-platinum-card"
+                    last4="4829"
+                    cardToken="tok_novabank_platinum"
+                    status="active"
+                    createdAt="2025-08-01T00:00:00Z"
+                    cardholderName="NOVABANK MEMBER"
+                    showControls
+                  />
                 </div>
 
                 {/* Live Account Overview Card */}
@@ -337,7 +305,10 @@ export default function HomePage() {
             {FEATURES.map((feature) => {
               const Icon = feature.icon;
               return (
-                <Card key={feature.title} className="transition-shadow hover:shadow-md">
+                <Card
+                  key={feature.title}
+                  className="transition-all duration-300 hover:-translate-y-1 hover:border-[var(--accent)]/40 hover:shadow-lg"
+                >
                   <CardHeader>
                     <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)]/12 text-[var(--accent)]">
                       <Icon className="h-5 w-5" />

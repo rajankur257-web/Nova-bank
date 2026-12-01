@@ -1,11 +1,11 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Landmark, Plus, SlidersHorizontal, Wifi } from 'lucide-react';
+import { Plus, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { AppShell } from '@/components/app-shell';
+import { VirtualCard3D } from '@/components/virtual-card-3d';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
@@ -177,47 +177,26 @@ export default function CardsPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="animate-fade-up grid gap-6 md:grid-cols-2">
           {(cardsQuery.data?.items ?? []).map((card) => {
             const frozen = card.status === 'frozen';
             return (
               <Card
                 key={card.id}
                 data-testid={`card-tile-${card.last4}`}
-                className="overflow-hidden"
+                className="overflow-hidden transition-shadow duration-300 hover:shadow-lg"
               >
-                <div
-                  className={
-                    frozen
-                      ? 'relative overflow-hidden bg-gradient-to-br from-slate-700 via-slate-800 to-slate-900 p-5 text-white opacity-90'
-                      : 'relative overflow-hidden bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-950 p-5 text-white'
-                  }
-                >
-                  <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-emerald-400/15 blur-2xl" />
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Landmark className="h-4 w-4 text-emerald-400" />
-                      <span className="text-xs font-semibold tracking-wide">NovaBank Virtual</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant={frozen ? 'destructive' : 'success'}>{card.status}</Badge>
-                      <Wifi className="h-4 w-4 rotate-90 text-slate-300" />
-                    </div>
-                  </div>
+                <CardContent className="space-y-4 pt-5">
+                  <VirtualCard3D
+                    id={card.id}
+                    last4={card.last4}
+                    cardToken={card.cardToken}
+                    status={card.status}
+                    createdAt={card.createdAt}
+                    cardholderName={user?.fullName || 'NOVABANK MEMBER'}
+                    showControls
+                  />
 
-                  <div className="my-4 flex items-center gap-2.5">
-                    <div className="h-6 w-9 rounded border border-amber-200/40 bg-gradient-to-br from-amber-200/80 via-amber-300/60 to-amber-500/70" />
-                    <span className="font-mono text-[11px] text-slate-400">
-                      {card.cardToken.slice(0, 14)}
-                    </span>
-                  </div>
-
-                  <div className="font-mono text-lg tracking-[0.2em] text-slate-100">
-                    •••• &nbsp;•••• &nbsp;•••• &nbsp;{card.last4}
-                  </div>
-                </div>
-
-                <CardContent className="space-y-4 pt-4">
                   <div className="grid grid-cols-2 gap-3 rounded-lg bg-[var(--muted)] p-3 text-xs">
                     <div>
                       <div className="text-[var(--muted-foreground)]">Daily Limit</div>

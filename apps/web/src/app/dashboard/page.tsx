@@ -139,8 +139,9 @@ export default function DashboardPage() {
       )}
 
       {/* Top Portfolio Balance + Quick Actions */}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="animate-fade-up grid gap-4 lg:grid-cols-3">
         <Card className="relative overflow-hidden border-emerald-400/20 bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-950 text-white shadow-lg lg:col-span-2">
+          <div className="animate-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
           <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-500/15 blur-2xl" />
           <CardHeader className="relative">
             <div className="flex flex-wrap items-center justify-between gap-2">
