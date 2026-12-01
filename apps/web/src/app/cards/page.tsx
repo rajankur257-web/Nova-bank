@@ -8,7 +8,7 @@ import { VirtualCard3D } from '@/components/virtual-card-3d';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -167,12 +167,8 @@ export default function CardsPage() {
       )}
 
       <Card>
-        <CardHeader>
-          <CardTitle>Issue Virtual Debit Card</CardTitle>
-          <CardDescription>
-            Instantly issue virtual debit cards linked to your account with real-time freeze
-            controls and custom spend limits.
-          </CardDescription>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Issue Virtual Debit Card</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
           <div className="min-w-[240px] flex-1 space-y-1.5">

@@ -199,9 +199,8 @@ export default function DashboardPage() {
         </Card>
 
         <Card>
-          <CardHeader>
+          <CardHeader className="pb-3">
             <CardTitle className="text-base">Quick Actions</CardTitle>
-            <CardDescription>Fast banking workflows</CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-2.5">
             <Link href="/send">
@@ -305,7 +304,7 @@ export default function DashboardPage() {
               <CardTitle>Recent Activity</CardTitle>
               <CardDescription>
                 {primaryAccount
-                  ? `Latest ledger entries for account ${maskAccountNumber(primaryAccount.accountNumber)}`
+                  ? `Account ${maskAccountNumber(primaryAccount.accountNumber)}`
                   : 'Open an account to view activity'}
               </CardDescription>
             </div>

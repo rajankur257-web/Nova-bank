@@ -143,10 +143,9 @@ export default function HomePage() {
                 <span className="text-[var(--accent)]">absolute precision.</span>
               </h1>
 
-              <p className="max-w-xl text-base leading-relaxed text-[var(--muted-foreground)] sm:text-lg">
-                Send instant INR transfers with step-up verification, control virtual debit cards in
-                real time, automate recurring payments, and track every rupee with double-entry
-                ledger accuracy.
+              <p className="max-w-lg text-base leading-relaxed text-[var(--muted-foreground)] sm:text-lg">
+                Instant INR transfers, smart virtual cards, automated payments, and real-time
+                insights.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -290,15 +289,11 @@ export default function HomePage() {
 
         {/* Features Bento Grid */}
         <section id="features" className="mx-auto max-w-6xl px-6 py-16 sm:py-20">
-          <div className="mb-10 max-w-2xl space-y-2">
-            <Badge variant="secondary">Everything You Need</Badge>
+          <div className="mb-10 max-w-xl space-y-2">
+            <Badge variant="secondary">Features</Badge>
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
               Complete control over your money.
             </h2>
-            <p className="text-sm text-[var(--muted-foreground)] sm:text-base">
-              Built from the ground up with real-time observability, strict authorization, and
-              modern personal finance tools.
-            </p>
           </div>
 
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -398,9 +393,6 @@ export default function HomePage() {
           <div className="flex items-center gap-2">
             <Landmark className="h-4 w-4 text-[var(--accent)]" />
             <span className="text-sm font-semibold">NovaBank</span>
-            <span className="text-xs text-[var(--muted-foreground)]">
-              · Simulated INR environment for portfolio &amp; learning use only.
-            </span>
           </div>
           <div className="flex items-center gap-5 text-xs text-[var(--muted-foreground)]">
             <Link href="/login" className="hover:text-[var(--foreground)]">

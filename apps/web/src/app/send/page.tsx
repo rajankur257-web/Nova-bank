@@ -262,45 +262,75 @@ function SendMoneyContent() {
     stepUpAndTransferMutation.mutate();
   }
 
-  const stepsOrder: Array<{ id: Step; label: string }> = [
-    { id: 'payee', label: '1. Payee' },
-    { id: 'amount', label: '2. Amount' },
-    { id: 'review', label: '3. Review' },
-    { id: 'step_up', label: '4. Step-up' },
-    { id: 'success', label: '5. Receipt' },
+  const stepsOrder: Array<{ id: Step; num: string; label: string }> = [
+    { id: 'payee', num: '1', label: 'Payee' },
+    { id: 'amount', num: '2', label: 'Amount' },
+    { id: 'review', num: '3', label: 'Review' },
+    { id: 'step_up', num: '4', label: 'Verify' },
+    { id: 'success', num: '5', label: 'Receipt' },
   ];
+  const activeStepIdx = stepsOrder.findIndex((s) => s.id === step);
 
   return (
     <AppShell title="Send Money">
-      {/* Progress bar */}
-      <ol className="flex flex-wrap gap-2" aria-label="Send money steps">
-        {stepsOrder.map((s) => (
-          <li key={s.id}>
-            <Badge variant={step === s.id ? 'default' : 'outline'}>{s.label}</Badge>
-          </li>
-        ))}
+      {/* Animated Stepper */}
+      <ol
+        className="mx-auto flex w-full max-w-3xl items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--card)] px-4 py-3 shadow-xs"
+        aria-label="Send money steps"
+      >
+        {stepsOrder.map((s, idx) => {
+          const isCurrent = idx === activeStepIdx;
+          const isDone = idx < activeStepIdx;
+          return (
+            <li key={s.id} className="flex flex-1 items-center gap-2 last:flex-none">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all duration-300 ${
+                    isCurrent
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm ring-4 ring-[var(--accent)]/20'
+                      : isDone
+                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        : 'bg-[var(--muted)] text-[var(--muted-foreground)]'
+                  }`}
+                >
+                  {isDone ? '✓' : s.num}
+                </span>
+                <span
+                  className={`hidden text-xs font-medium sm:inline ${
+                    isCurrent ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'
+                  }`}
+                >
+                  {s.label}
+                </span>
+              </div>
+              {idx < stepsOrder.length - 1 && (
+                <div className="h-0.5 flex-1 rounded-full bg-[var(--border)]">
+                  <div
+                    className="h-full rounded-full bg-[var(--accent)] transition-all duration-500"
+                    style={{ width: isDone ? '100%' : '0%' }}
+                  />
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ol>
 
       {formError && (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="alert" className="mx-auto max-w-3xl">
           {formError}
         </Alert>
       )}
 
       {accountsQuery.isLoading || payeesQuery.isLoading ? (
-        <Skeleton className="h-64 w-full max-w-2xl" />
+        <Skeleton className="mx-auto h-72 w-full max-w-3xl" />
       ) : (
-        <Card className="max-w-2xl">
+        <Card className="animate-fade-up mx-auto w-full max-w-3xl shadow-md">
           {step === 'payee' && (
             <>
               <CardHeader>
                 <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <CardTitle>Step 1: Choose Source & Payee</CardTitle>
-                    <CardDescription>
-                      Select the account to debit and an approved recipient.
-                    </CardDescription>
-                  </div>
+                  <CardTitle>Step 1: Choose Source &amp; Payee</CardTitle>
                   <Button variant="outline" size="sm" onClick={() => setAddPayeeOpen(true)}>
                     <UserPlus className="h-4 w-4" />
                     Add Payee
@@ -332,9 +362,15 @@ function SendMoneyContent() {
                       account <code className="font-mono">400010000027</code>).
                     </div>
                   ) : (
-                    <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="grid gap-3 sm:grid-cols-2">
                       {payees.map((p) => {
                         const selected = selectedPayeeId === p.id;
+                        const initials = p.name
+                          .split(' ')
+                          .map((part) => part[0])
+                          .join('')
+                          .slice(0, 2)
+                          .toUpperCase();
                         return (
                           <button
                             key={p.id}
@@ -344,18 +380,23 @@ function SendMoneyContent() {
                               setSelectedPayeeId(p.id);
                               setManualToAccountId('');
                             }}
-                            className={`rounded-xl border p-3 text-left transition-colors ${
+                            className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 ${
                               selected
-                                ? 'border-[var(--accent)] bg-[var(--accent)]/10'
-                                : 'border-[var(--border)] hover:bg-[var(--muted)]'
+                                ? 'border-[var(--accent)] bg-[var(--accent)]/10 shadow-sm ring-1 ring-[var(--accent)]/30'
+                                : 'border-[var(--border)] hover:bg-[var(--muted)]/60'
                             }`}
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-sm font-semibold">{p.name}</span>
-                              {p.coolingActive && <Badge variant="warning">Cooling</Badge>}
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 text-xs font-bold text-[var(--accent)]">
+                              {initials}
                             </div>
-                            <div className="mt-1 font-mono text-xs text-[var(--muted-foreground)]">
-                              {p.accountNumber} · {p.ifscCode}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate text-sm font-semibold">{p.name}</span>
+                                {p.coolingActive && <Badge variant="warning">Cooling</Badge>}
+                              </div>
+                              <div className="mt-0.5 font-mono text-xs text-[var(--muted-foreground)]">
+                                {p.accountNumber} · {p.ifscCode}
+                              </div>
                             </div>
                           </button>
                         );
@@ -390,40 +431,37 @@ function SendMoneyContent() {
           {step === 'amount' && (
             <>
               <CardHeader>
-                <CardTitle>Step 2: Enter Amount & Purpose</CardTitle>
-                <CardDescription>
-                  Converted strictly to integer paise — no floating-point math.
-                </CardDescription>
+                <CardTitle>Step 2: Enter Amount &amp; Purpose</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-1.5">
+              <CardContent className="space-y-5">
+                <div className="space-y-2">
                   <Label htmlFor="send-amount">Amount (INR)</Label>
-                  <Input
-                    id="send-amount"
-                    inputMode="decimal"
-                    value={amountRupees}
-                    onChange={(e) => setAmountRupees(e.target.value)}
-                    placeholder="500.00"
-                  />
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-2xl font-bold text-[var(--muted-foreground)]">
+                      ₹
+                    </span>
+                    <Input
+                      id="send-amount"
+                      inputMode="decimal"
+                      className="tabular-money h-14 pl-10 text-3xl font-bold tracking-tight"
+                      value={amountRupees}
+                      onChange={(e) => setAmountRupees(e.target.value)}
+                      placeholder="500.00"
+                    />
+                  </div>
                   <div className="flex flex-wrap gap-2 pt-1">
                     {['250', '500', '2500', '12000'].map((preset) => (
                       <Button
                         key={preset}
                         type="button"
                         size="sm"
-                        variant="outline"
+                        variant={amountRupees === preset ? 'accent' : 'outline'}
                         onClick={() => setAmountRupees(preset)}
                       >
-                        ₹{preset}
+                        ₹{Number(preset).toLocaleString('en-IN')}
                       </Button>
                     ))}
                   </div>
-                  {parsedAmountPaise && (
-                    <p className="tabular-money text-xs text-[var(--muted-foreground)]">
-                      Exact minor units: <strong>{parsedAmountPaise.toString()} paise</strong> (
-                      {formatPaise(parsedAmountPaise, 'INR')})
-                    </p>
-                  )}
                 </div>
 
                 <div className="space-y-1.5">
@@ -465,11 +503,7 @@ function SendMoneyContent() {
           {step === 'review' && (
             <>
               <CardHeader>
-                <CardTitle>Step 3: Review & Confirm</CardTitle>
-                <CardDescription>
-                  Verify recipient and amount. Each request carries an idempotency key for safe
-                  retries.
-                </CardDescription>
+                <CardTitle>Step 3: Review &amp; Confirm</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <dl className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] text-sm">
@@ -590,33 +624,38 @@ function SendMoneyContent() {
             <>
               <CardHeader>
                 <div className="flex items-center gap-3">
-                  <CheckCircle2 className="h-8 w-8 text-emerald-500" />
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500 ring-4 ring-emerald-500/15">
+                    <CheckCircle2 className="h-7 w-7" />
+                  </div>
                   <div>
                     <CardTitle data-testid="transfer-success-title">
                       {completedTransfer.state === 'held_for_review'
                         ? 'Transfer Held for Risk Review'
                         : 'Transfer Completed'}
                     </CardTitle>
-                    <CardDescription>Transfer ID: {completedTransfer.id}</CardDescription>
+                    <CardDescription className="font-mono text-xs">
+                      Ref: {completedTransfer.id}
+                    </CardDescription>
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="rounded-xl bg-[var(--muted)] p-4">
-                  <div className="text-xs uppercase text-[var(--muted-foreground)]">
+              <CardContent className="space-y-5">
+                <div className="relative overflow-hidden rounded-2xl border border-emerald-400/20 bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-950 p-6 text-white shadow-lg">
+                  <div className="animate-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+                  <div className="text-xs uppercase tracking-wider text-slate-300">
                     Amount Transferred
                   </div>
-                  <div className="tabular-money mt-1 text-2xl font-bold">
+                  <div className="tabular-money mt-1 text-3xl font-bold">
                     {formatPaise(completedTransfer.amountPaise, completedTransfer.currency)}
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     <Badge
                       variant={completedTransfer.state === 'completed' ? 'success' : 'warning'}
                     >
-                      State: {completedTransfer.state}
+                      {completedTransfer.state}
                     </Badge>
-                    <Badge variant="outline">
-                      Risk: {completedTransfer.riskDecision} (score {completedTransfer.riskScore})
+                    <Badge variant="outline" className="border-white/20 text-slate-200">
+                      Risk: {completedTransfer.riskDecision}
                     </Badge>
                   </div>
                 </div>

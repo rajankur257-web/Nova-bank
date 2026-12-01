@@ -1,13 +1,13 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Search } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -71,14 +71,60 @@ function TransactionsContent() {
     enabled: Boolean(accountId),
   });
 
+  const transactions = txQuery.data?.transactions ?? [];
+  const totalCreditsPaise = transactions.reduce(
+    (sum, tx) => (tx.direction === 'credit' ? sum + BigInt(tx.amountPaise) : sum),
+    0n,
+  );
+  const totalDebitsPaise = transactions.reduce(
+    (sum, tx) => (tx.direction === 'debit' ? sum + BigInt(tx.amountPaise) : sum),
+    0n,
+  );
+
   return (
-    <AppShell title="Transaction History">
+    <AppShell title="Transactions">
+      {/* Summary KPIs */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card className="hover:-translate-y-0.5 hover:shadow-md">
+          <CardContent className="flex items-center justify-between py-4">
+            <div>
+              <div className="text-xs text-[var(--muted-foreground)]">Credits</div>
+              <div className="tabular-money mt-1 text-xl font-bold text-emerald-600 dark:text-emerald-400">
+                +{formatPaise(totalCreditsPaise, 'INR')}
+              </div>
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <ArrowDownLeft className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="hover:-translate-y-0.5 hover:shadow-md">
+          <CardContent className="flex items-center justify-between py-4">
+            <div>
+              <div className="text-xs text-[var(--muted-foreground)]">Debits</div>
+              <div className="tabular-money mt-1 text-xl font-bold">
+                -{formatPaise(totalDebitsPaise, 'INR')}
+              </div>
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--muted)] text-[var(--foreground)]">
+              <ArrowUpRight className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="hover:-translate-y-0.5 hover:shadow-md">
+          <CardContent className="flex items-center justify-between py-4">
+            <div>
+              <div className="text-xs text-[var(--muted-foreground)]">Entries</div>
+              <div className="tabular-money mt-1 text-xl font-bold">{transactions.length}</div>
+            </div>
+            <Badge variant="outline">INR</Badge>
+          </CardContent>
+        </Card>
+      </div>
+
       <Card>
-        <CardHeader>
-          <CardTitle>Filter Ledger Entries</CardTitle>
-          <CardDescription>
-            Immutable double-entry ledger records for your owned accounts.
-          </CardDescription>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Filters</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="space-y-1.5">
@@ -159,50 +205,56 @@ function TransactionsContent() {
               <Skeleton className="h-12 w-full" />
               <Skeleton className="h-12 w-full" />
             </div>
-          ) : (txQuery.data?.transactions ?? []).length === 0 ? (
-            <p className="py-10 text-center text-sm text-[var(--muted-foreground)]">
-              No matching ledger entries found for this filter.
+          ) : transactions.length === 0 ? (
+            <p className="py-12 text-center text-sm text-[var(--muted-foreground)]">
+              No matching transactions found.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-[var(--border)] text-xs uppercase text-[var(--muted-foreground)]">
-                  <tr>
-                    <th className="py-2 pr-4">Date</th>
-                    <th className="py-2 pr-4">Description</th>
-                    <th className="py-2 pr-4">Reference</th>
-                    <th className="py-2 pr-4">Type</th>
-                    <th className="py-2 text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)]">
-                  {(txQuery.data?.transactions ?? []).map((tx) => (
-                    <tr key={tx.id}>
-                      <td className="whitespace-nowrap py-3 pr-4 text-xs text-[var(--muted-foreground)]">
-                        {new Date(tx.createdAt).toLocaleString('en-IN')}
-                      </td>
-                      <td className="py-3 pr-4 font-medium">{tx.description}</td>
-                      <td className="py-3 pr-4 font-mono text-xs text-[var(--muted-foreground)]">
-                        {tx.reference}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <Badge variant={tx.direction === 'credit' ? 'success' : 'secondary'}>
-                          {tx.direction}
-                        </Badge>
-                      </td>
-                      <td
-                        className={`tabular-money whitespace-nowrap py-3 text-right font-semibold ${
-                          tx.direction === 'credit' ? 'text-emerald-600 dark:text-emerald-400' : ''
-                        }`}
-                      >
-                        {tx.direction === 'credit' ? '+' : '-'}
-                        {formatPaise(tx.amountPaise, tx.currency)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="divide-y divide-[var(--border)]">
+              {transactions.map((tx) => (
+                <li
+                  key={tx.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-3 py-3.5 transition-colors hover:bg-[var(--muted)]/50"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                        tx.direction === 'credit'
+                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-[var(--muted)] text-[var(--foreground)]'
+                      }`}
+                    >
+                      {tx.direction === 'credit' ? (
+                        <ArrowDownLeft className="h-4 w-4" />
+                      ) : (
+                        <ArrowUpRight className="h-4 w-4" />
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold">{tx.description}</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
+                        <span>{new Date(tx.createdAt).toLocaleString('en-IN')}</span>
+                        <span>·</span>
+                        <span className="font-mono">{tx.reference}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Badge variant={tx.direction === 'credit' ? 'success' : 'secondary'}>
+                      {tx.direction}
+                    </Badge>
+                    <span
+                      className={`tabular-money text-sm font-bold ${
+                        tx.direction === 'credit' ? 'text-emerald-600 dark:text-emerald-400' : ''
+                      }`}
+                    >
+                      {tx.direction === 'credit' ? '+' : '-'}
+                      {formatPaise(tx.amountPaise, tx.currency)}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
         </CardContent>
       </Card>
