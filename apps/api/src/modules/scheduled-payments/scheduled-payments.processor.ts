@@ -6,7 +6,7 @@ import {
   ScheduledPaymentsService,
 } from './scheduled-payments.service';
 
-@Processor(SCHEDULED_PAYMENTS_QUEUE)
+@Processor(SCHEDULED_PAYMENTS_QUEUE, { drainDelay: 60, stalledInterval: 300_000 })
 export class ScheduledPaymentsProcessor extends WorkerHost {
   constructor(private readonly scheduledPaymentsService: ScheduledPaymentsService) {
     super();

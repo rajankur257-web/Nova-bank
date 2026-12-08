@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ERROR_CODES } from '@novabank/shared';
 import type { Request, Response } from 'express';
@@ -8,6 +8,8 @@ import { RATE_LIMIT_KEY, type RateLimitOptions } from './rate-limit.decorator';
 
 @Injectable()
 export class RateLimitGuard implements CanActivate {
+  private readonly logger = new Logger(RateLimitGuard.name);
+
   constructor(
     private readonly reflector: Reflector,
     private readonly redis: RedisService,
@@ -33,7 +35,15 @@ export class RateLimitGuard implements CanActivate {
         : '';
 
     const key = email ? `rl:${options.keyPrefix}:${ip}:${email}` : `rl:${options.keyPrefix}:${ip}`;
-    const result = await this.redis.consumeRateLimit(key, options.limit, options.windowSeconds);
+    let result: { allowed: boolean; remaining: number; resetAfterSeconds: number };
+    try {
+      result = await this.redis.consumeRateLimit(key, options.limit, options.windowSeconds);
+    } catch (error) {
+      this.logger.warn(
+        `Rate-limit Redis check skipped due to error: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+      return true;
+    }
 
     response.setHeader('X-RateLimit-Limit', String(options.limit));
     response.setHeader('X-RateLimit-Remaining', String(result.remaining));
