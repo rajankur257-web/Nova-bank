@@ -46,16 +46,6 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Invalid access token claims');
     }
 
-    let revokedInRedis: string | null = null;
-    try {
-      revokedInRedis = await this.redis.getClient().get(`revoked_session:${payload.sid}`);
-    } catch {
-      // Fall back to database session check if Redis is unavailable or rate-limited
-    }
-    if (revokedInRedis) {
-      throw new UnauthorizedException('Session has been revoked');
-    }
-
     const session = await this.prisma.sessionFamily.findUnique({
       where: { id: payload.sid },
       select: { revokedAt: true },

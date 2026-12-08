@@ -4,8 +4,11 @@ import { RECONCILIATION_QUEUE, ReconciliationService } from './reconciliation.se
 
 @Processor(RECONCILIATION_QUEUE, {
   autorun: process.env.DISABLE_BULLMQ_WORKERS !== 'true',
-  drainDelay: 60,
-  stalledInterval: 300_000,
+  concurrency: 1,
+  drainDelay: 30,
+  stalledInterval: 120_000,
+  lockDuration: 60_000,
+  maxStalledCount: 1,
 })
 export class ReconciliationProcessor extends WorkerHost {
   constructor(private readonly reconciliationService: ReconciliationService) {

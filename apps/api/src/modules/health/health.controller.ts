@@ -52,21 +52,21 @@ export class HealthController {
       redisUp = false;
     }
 
-    if (!dbUp || !redisUp) {
+    if (!dbUp) {
       throw new ServiceUnavailableException({
         status: 'degraded',
         checks: {
-          database: dbUp ? 'up' : 'down',
-          redis: redisUp ? 'up' : 'down',
+          database: 'down',
+          redis: redisUp ? 'up' : 'degraded',
         },
       });
     }
 
     return {
-      status: 'ready',
+      status: redisUp ? 'ready' : 'degraded',
       checks: {
         database: 'up',
-        redis: 'up',
+        redis: redisUp ? 'up' : 'degraded',
       },
       timestamp: new Date().toISOString(),
     };

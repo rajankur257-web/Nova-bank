@@ -10,6 +10,7 @@ import { DomainException } from '../../common/exceptions/domain.exception';
 import type { Prisma } from '../../generated/prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { safeRedis } from '../../redis/redis.provider';
 import { RedisService } from '../redis/redis.service';
 import type { AccessTokenPayload, StepUpTokenPayload } from './auth.types';
 import type {
@@ -676,9 +677,14 @@ export class AuthService {
       );
     });
 
-    await this.redis
-      .getClient()
-      .set(`revoked_session:${familyId}`, '1', 'EX', REFRESH_TOKEN_TTL_SECONDS);
+    await safeRedis(
+      () =>
+        this.redis
+          .getClient()
+          .set(`revoked_session:${familyId}`, '1', 'EX', REFRESH_TOKEN_TTL_SECONDS),
+      'OK',
+      'auth-revoke-session',
+    );
   }
 
   private async recordFailedLogin(

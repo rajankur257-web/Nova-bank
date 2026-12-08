@@ -24,6 +24,8 @@ interface PendingOutboxRow {
 @Injectable()
 export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
   private pollTimer: NodeJS.Timeout | null = null;
+  private emptyPolls = 0;
+  private stopped = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -32,20 +34,41 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     if (process.env.NODE_ENV !== 'test' && process.env.DISABLE_BULLMQ_WORKERS !== 'true') {
-      this.pollTimer = setInterval(() => {
-        void this.relayPendingBatch();
-      }, 2_000);
+      this.scheduleNextPoll(5_000);
     }
   }
 
   onModuleDestroy(): void {
+    this.stopped = true;
     if (this.pollTimer) {
-      clearInterval(this.pollTimer);
+      clearTimeout(this.pollTimer);
       this.pollTimer = null;
     }
   }
 
-  async relayPendingBatch(batchSize = 200): Promise<number> {
+  private scheduleNextPoll(delayMs: number): void {
+    if (this.stopped) return;
+    this.pollTimer = setTimeout(() => {
+      void this.pollTick();
+    }, delayMs);
+  }
+
+  private async pollTick(): Promise<void> {
+    try {
+      const relayed = await this.relayPendingBatch(50);
+      if (relayed > 0) {
+        this.emptyPolls = 0;
+      } else {
+        this.emptyPolls += 1;
+      }
+    } catch {
+      this.emptyPolls += 1;
+    }
+    const nextDelay = this.emptyPolls >= 10 ? 15_000 : 5_000;
+    this.scheduleNextPoll(nextDelay);
+  }
+
+  async relayPendingBatch(batchSize = 50): Promise<number> {
     return this.prisma.$transaction(async (tx) => {
       const pending = await tx.$queryRaw<PendingOutboxRow[]>`
         SELECT "id", "event_type", "aggregate_type", "aggregate_id", "payload"
@@ -72,13 +95,11 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
           },
           opts: {
             jobId: `outbox_${event.id}`,
-            attempts: 5,
+            attempts: 3,
             backoff: {
               type: 'exponential',
-              delay: 150,
+              delay: 2_000,
             },
-            removeOnComplete: false,
-            removeOnFail: false,
           },
         })),
       );

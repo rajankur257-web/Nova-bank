@@ -4,8 +4,11 @@ import { STATEMENTS_QUEUE, type StatementJobData, StatementsService } from './st
 
 @Processor(STATEMENTS_QUEUE, {
   autorun: process.env.DISABLE_BULLMQ_WORKERS !== 'true',
-  drainDelay: 60,
-  stalledInterval: 300_000,
+  concurrency: 1,
+  drainDelay: 30,
+  stalledInterval: 120_000,
+  lockDuration: 60_000,
+  maxStalledCount: 1,
 })
 export class StatementsProcessor extends WorkerHost {
   constructor(private readonly statementsService: StatementsService) {

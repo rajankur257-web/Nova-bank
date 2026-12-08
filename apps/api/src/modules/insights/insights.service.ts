@@ -3,6 +3,7 @@ import { ERROR_CODES } from '@novabank/shared';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { safeRedis } from '../../redis/redis.provider';
 import { RedisService } from '../redis/redis.service';
 import {
   SPENDING_CATEGORIES,
@@ -82,11 +83,17 @@ export class InsightsService {
   }
 
   private async getCacheVersion(userId: string): Promise<string> {
-    const client = this.redis.getClient();
-    const ver = await client.get(this.versionKey(userId));
-    if (ver) return ver;
-    await client.set(this.versionKey(userId), '1', 'NX');
-    return '1';
+    return safeRedis(
+      async () => {
+        const client = this.redis.getClient();
+        const ver = await client.get(this.versionKey(userId));
+        if (ver) return ver;
+        await client.set(this.versionKey(userId), '1', 'EX', 86_400, 'NX');
+        return '1';
+      },
+      '1',
+      'insights-version',
+    );
   }
 
   private async getCachedOrCompute<T>(
@@ -94,22 +101,41 @@ export class InsightsService {
     suffix: string,
     compute: () => Promise<T>,
   ): Promise<T> {
-    const client = this.redis.getClient();
     const ver = await this.getCacheVersion(userId);
     const cacheKey = `insights:v${ver}:${userId}:${suffix}`;
-    const cached = await client.get(cacheKey);
+    const cached = await safeRedis(
+      () => this.redis.getClient().get(cacheKey),
+      null,
+      'insights-cache-get',
+    );
     if (cached) {
       return JSON.parse(cached) as T;
     }
 
     const fresh = await compute();
-    await client.set(cacheKey, JSON.stringify(fresh), 'EX', INSIGHTS_CACHE_TTL_SECONDS);
+    await safeRedis(
+      () =>
+        this.redis
+          .getClient()
+          .set(cacheKey, JSON.stringify(fresh), 'EX', INSIGHTS_CACHE_TTL_SECONDS),
+      'OK',
+      'insights-cache-set',
+    );
     return fresh;
   }
 
   /** Invalidates all cached insights, budgets, and forecasts for a user. */
   async invalidateUserCache(userId: string): Promise<void> {
-    await this.redis.getClient().incr(this.versionKey(userId));
+    await safeRedis(
+      async () => {
+        const client = this.redis.getClient();
+        const key = this.versionKey(userId);
+        await client.incr(key);
+        await client.expire(key, 86_400);
+      },
+      undefined,
+      'insights-invalidate',
+    );
   }
 
   /** Invalidates cache on new transaction and checks if any category budget crossed its threshold. */
@@ -418,12 +444,15 @@ export class InsightsService {
   async evaluateBudgetAlerts(userId: string): Promise<void> {
     const { items } = await this.listBudgets(userId);
     const yyyyMm = new Date().toISOString().slice(0, 7);
-    const client = this.redis.getClient();
 
     for (const budget of items) {
       if (!budget.alertTriggered) continue;
       const dedupeKey = `budget:alerted:${userId}:${yyyyMm}:${budget.category}`;
-      const acquired = await client.set(dedupeKey, '1', 'EX', BUDGET_ALERT_TTL_SECONDS, 'NX');
+      const acquired = await safeRedis(
+        () => this.redis.getClient().set(dedupeKey, '1', 'EX', BUDGET_ALERT_TTL_SECONDS, 'NX'),
+        null,
+        'budget-alert-dedupe',
+      );
       if (acquired !== 'OK') continue;
 
       await this.prisma.notification.create({

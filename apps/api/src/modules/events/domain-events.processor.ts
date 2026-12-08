@@ -7,8 +7,11 @@ import { RealtimeService } from './realtime.service';
 
 @Processor(DOMAIN_EVENTS_QUEUE, {
   autorun: process.env.DISABLE_BULLMQ_WORKERS !== 'true',
-  drainDelay: 60,
-  stalledInterval: 300_000,
+  concurrency: 2,
+  drainDelay: 30,
+  stalledInterval: 120_000,
+  lockDuration: 60_000,
+  maxStalledCount: 1,
 })
 export class DomainEventsProcessor extends WorkerHost {
   constructor(

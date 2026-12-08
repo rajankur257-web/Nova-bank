@@ -2,6 +2,7 @@ import { Injectable, Logger, MessageEvent, OnModuleDestroy, OnModuleInit } from 
 import type { RealtimeEventType } from '@novabank/shared';
 import type Redis from 'ioredis';
 import { Observable, Subject } from 'rxjs';
+import { logThrottledRedisWarning, safeRedis } from '../../redis/redis.provider';
 import { RedisService } from '../redis/redis.service';
 
 @Injectable()
@@ -20,7 +21,7 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
     try {
       this.subscriber = this.redis.getClient().duplicate();
       this.subscriber.on('error', (err) => {
-        this.logger.warn(`Redis subscriber error: ${err.message}`);
+        logThrottledRedisWarning(`Redis subscriber error: ${err.message}`);
       });
       await this.subscriber.psubscribe('realtime:user:*');
       this.subscriber.on('pmessage', (_pattern, channel, rawMessage) => {
@@ -58,7 +59,15 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
     }
     this.rooms.clear();
     if (this.subscriber) {
-      await this.subscriber.quit();
+      if (this.subscriber.status !== 'ready') {
+        this.subscriber.disconnect();
+      } else {
+        try {
+          await this.subscriber.quit();
+        } catch {
+          this.subscriber.disconnect();
+        }
+      }
       this.subscriber = null;
     }
   }
@@ -73,7 +82,11 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
       data,
       timestamp: new Date().toISOString(),
     });
-    await this.redis.getClient().publish(`realtime:user:${userId}`, payload);
+    await safeRedis(
+      () => this.redis.getClient().publish(`realtime:user:${userId}`, payload),
+      0,
+      'realtime-publish',
+    );
   }
 
   subscribeUserStream(userId: string): Observable<MessageEvent> {
