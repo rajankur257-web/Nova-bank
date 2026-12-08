@@ -37,7 +37,7 @@ export class ScheduledPaymentsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    if (process.env.NODE_ENV !== 'test') {
+    if (process.env.NODE_ENV !== 'test' && process.env.DISABLE_BULLMQ_WORKERS !== 'true') {
       this.pollTimer = setInterval(() => {
         void this.dispatchDueSchedules();
       }, 30_000);

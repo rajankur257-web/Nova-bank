@@ -5,7 +5,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { DOMAIN_EVENTS_QUEUE, type DomainEventJobData } from './outbox-relay.service';
 import { RealtimeService } from './realtime.service';
 
-@Processor(DOMAIN_EVENTS_QUEUE, { drainDelay: 60, stalledInterval: 300_000 })
+@Processor(DOMAIN_EVENTS_QUEUE, {
+  autorun: process.env.DISABLE_BULLMQ_WORKERS !== 'true',
+  drainDelay: 60,
+  stalledInterval: 300_000,
+})
 export class DomainEventsProcessor extends WorkerHost {
   constructor(
     private readonly prisma: PrismaService,

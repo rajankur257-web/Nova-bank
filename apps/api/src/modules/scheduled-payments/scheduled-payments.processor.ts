@@ -6,7 +6,11 @@ import {
   ScheduledPaymentsService,
 } from './scheduled-payments.service';
 
-@Processor(SCHEDULED_PAYMENTS_QUEUE, { drainDelay: 60, stalledInterval: 300_000 })
+@Processor(SCHEDULED_PAYMENTS_QUEUE, {
+  autorun: process.env.DISABLE_BULLMQ_WORKERS !== 'true',
+  drainDelay: 60,
+  stalledInterval: 300_000,
+})
 export class ScheduledPaymentsProcessor extends WorkerHost {
   constructor(private readonly scheduledPaymentsService: ScheduledPaymentsService) {
     super();

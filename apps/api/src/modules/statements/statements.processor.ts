@@ -2,7 +2,11 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
 import { STATEMENTS_QUEUE, type StatementJobData, StatementsService } from './statements.service';
 
-@Processor(STATEMENTS_QUEUE, { drainDelay: 60, stalledInterval: 300_000 })
+@Processor(STATEMENTS_QUEUE, {
+  autorun: process.env.DISABLE_BULLMQ_WORKERS !== 'true',
+  drainDelay: 60,
+  stalledInterval: 300_000,
+})
 export class StatementsProcessor extends WorkerHost {
   constructor(private readonly statementsService: StatementsService) {
     super();
