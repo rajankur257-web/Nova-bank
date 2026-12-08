@@ -7,6 +7,7 @@ import { computeLuhnCheckDigit } from '../accounts/account-number.util';
 import { AccountsService } from '../accounts/accounts.service';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { safeRedis } from '../../redis/redis.provider';
 import { RedisService } from '../redis/redis.service';
 import type { AuthorizeCardChargeDto, CreateCardDto, UpdateCardLimitsDto } from './dto/cards.dto';
 
@@ -267,8 +268,11 @@ export class CardsService {
 
     const dayKey = new Date().toISOString().slice(0, 10);
     const spendKey = `card:spend:${card.id}:${dayKey}`;
-    const client = this.redis.getClient();
-    const spentSoFarRaw = await client.get(spendKey);
+    const spentSoFarRaw = await safeRedis(
+      () => this.redis.getClient().get(spendKey),
+      null,
+      'card-spend-get',
+    );
     const spentSoFar = spentSoFarRaw ? BigInt(spentSoFarRaw) : 0n;
 
     if (spentSoFar + amountPaise > card.dailyLimitPaise) {
@@ -296,7 +300,11 @@ export class CardsService {
     }
 
     const nextTotal = (spentSoFar + amountPaise).toString();
-    await client.set(spendKey, nextTotal, 'EX', 24 * 60 * 60);
+    await safeRedis(
+      () => this.redis.getClient().set(spendKey, nextTotal, 'EX', 24 * 60 * 60),
+      'OK',
+      'card-spend-set',
+    );
 
     return {
       authorized: true,

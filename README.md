@@ -46,3 +46,10 @@ Digital banking platform (simulated money, INR) built as a strict TypeScript mon
    ```bash
    pnpm dev
    ```
+
+## Redis Configuration & Resilience
+
+`REDIS_URL` works with local Docker Redis as well as the **Redis Cloud Free Plan** (`30 MB` memory, `100 ops/sec`, `30` max connections, no monthly command cap).
+
+- **Fail-open & PostgreSQL fallback:** If Redis is unreachable, times out (`500ms`), or hits a limit, authentication (`login`, `register`, `refresh`, `logout`) continues using JWT + PostgreSQL sessions, rate limiting falls back to an in-memory per-instance limiter (with account lockout stored in PostgreSQL), insights cache reads directly from PostgreSQL, and the risk engine computes transfer velocity from PostgreSQL.
+- **Health check:** `GET /api/v1/health/ready` returns `200 OK` with `"redis": "degraded"` when PostgreSQL is healthy and only Redis is down.

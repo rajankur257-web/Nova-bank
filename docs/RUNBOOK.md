@@ -50,3 +50,18 @@
 1. Check `GET /api/v1/health/ready` to isolate DB/Redis outages vs application bugs.
 2. Filter structured `pino` logs by `"level":50` and correlate `req.id` (`X-Request-Id`) with Sentry stack traces.
 3. If caused by a recent release, execute the **Rollback Procedure** in [`docs/DEPLOYMENT.md`](./DEPLOYMENT.md).
+
+## Redis Troubleshooting
+
+NovaBank is tuned for the **Redis Cloud Free Plan** (`30 MB`, `100 ops/sec`, `30` max connections).
+
+1. **Check live Redis usage and ops/sec:**
+   ```bash
+   REDIS_URL="redis://default:<password>@<endpoint>" npx tsx scripts/redis-usage.ts
+   ```
+   Verify `connected_clients` stays well below `30` and `instantaneous_ops_per_sec` stays well below `100`.
+2. **Verify API resilience when Redis is degraded:**
+   - `GET /api/v1/health/ready` returns `HTTP 200` with `checks.database: "up"` and `checks.redis: "degraded"` if only Redis is down.
+   - Login, registration, token refresh, logout, and idempotent transfers continue operating via PostgreSQL fallbacks.
+3. **Reduce background Redis load immediately:**
+   - Set `DISABLE_BULLMQ_WORKERS=true` in the API environment to stop BullMQ worker polling (`autorun: false`) and background outbox/schedule intervals while keeping HTTP API traffic operational.

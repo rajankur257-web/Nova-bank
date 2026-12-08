@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { getBullMqConnectionOptions } from './redis/redis.provider';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
@@ -101,25 +102,15 @@ export const LOG_REDACT_PATHS = [
     }),
     BullModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => {
-        const parsed = new URL(configService.getOrThrow<string>('REDIS_URL'));
-        return {
-          connection: {
-            host: parsed.hostname,
-            port: Number(parsed.port || 6379),
-            ...(parsed.password ? { password: parsed.password } : {}),
-            ...(parsed.username ? { username: parsed.username } : {}),
-            ...(parsed.protocol === 'rediss:' || parsed.hostname.includes('.upstash.io')
-              ? { tls: {} }
-              : {}),
-            keepAlive: 30_000,
-            enableReadyCheck: false,
-            connectTimeout: 10_000,
-            maxRetriesPerRequest: null,
-            retryStrategy: (times: number) => Math.min(times * 250, 5_000),
-          },
-        };
-      },
+      useFactory: (configService: ConfigService) => ({
+        connection: getBullMqConnectionOptions(configService.getOrThrow<string>('REDIS_URL')),
+        defaultJobOptions: {
+          removeOnComplete: { age: 3_600, count: 100 },
+          removeOnFail: { age: 86_400, count: 500 },
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 2_000 },
+        },
+      }),
     }),
     PrismaModule,
     RedisModule,

@@ -7,6 +7,7 @@ import type { Prisma } from '../../generated/prisma/client';
 import { AuditService } from '../audit/audit.service';
 import type { AccessTokenPayload } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
+import { safeRedis } from '../../redis/redis.provider';
 import { RedisService } from '../redis/redis.service';
 import {
   DEFAULT_RISK_ENGINE_CONFIG,
@@ -53,14 +54,34 @@ export class RiskService {
     this.config = structuredClone(DEFAULT_RISK_ENGINE_CONFIG);
   }
 
+  private readonly memoryFailedAttempts = new Map<string, { count: number; expiresAt: number }>();
+
   async recordFailedAttempt(userId: string): Promise<number> {
     const key = `risk:failed:user:${userId}`;
-    const client = this.redis.getClient();
-    const count = await client.incr(key);
-    if (count === 1) {
-      await client.expire(key, FAILED_ATTEMPTS_WINDOW_SECONDS);
-    }
-    return count;
+    return safeRedis(
+      async () => {
+        const client = this.redis.getClient();
+        const count = await client.incr(key);
+        if (count === 1) {
+          await client.expire(key, FAILED_ATTEMPTS_WINDOW_SECONDS);
+        }
+        return count;
+      },
+      () => {
+        const now = Date.now();
+        const existing = this.memoryFailedAttempts.get(key);
+        if (!existing || existing.expiresAt <= now) {
+          this.memoryFailedAttempts.set(key, {
+            count: 1,
+            expiresAt: now + FAILED_ATTEMPTS_WINDOW_SECONDS * 1000,
+          });
+          return 1;
+        }
+        existing.count += 1;
+        return existing.count;
+      },
+      'risk-failed-attempt',
+    );
   }
 
   async evaluateTransfer(
@@ -81,7 +102,7 @@ export class RiskService {
       recentNearLimitCount,
     ] = await Promise.all([
       this.checkIsNewPayee(db, ctx.userId, ctx.toAccountId, ctx.toAccountNumber),
-      this.incrementVelocityCounter(ctx.userId, cfg.velocityWindowSeconds),
+      this.incrementVelocityCounter(db, ctx.userId, cfg.velocityWindowSeconds, now),
       this.getCompletedTransferStats(db, ctx.userId),
       this.checkIsNewDevice(db, ctx.userId, ctx.deviceFingerprint),
       this.getFailedAttemptsCount(ctx.userId),
@@ -483,14 +504,34 @@ export class RiskService {
     return !priorTransfer;
   }
 
-  private async incrementVelocityCounter(userId: string, windowSeconds: number): Promise<number> {
+  private async incrementVelocityCounter(
+    db: Prisma.TransactionClient | PrismaService,
+    userId: string,
+    windowSeconds: number,
+    now: Date,
+  ): Promise<number> {
     const key = `risk:velocity:user:${userId}`;
-    const client = this.redis.getClient();
-    const count = await client.incr(key);
-    if (count === 1) {
-      await client.expire(key, windowSeconds);
-    }
-    return count;
+    return safeRedis(
+      async () => {
+        const client = this.redis.getClient();
+        const count = await client.incr(key);
+        if (count === 1) {
+          await client.expire(key, windowSeconds);
+        }
+        return count;
+      },
+      async () => {
+        const since = new Date(now.getTime() - windowSeconds * 1000);
+        const recentCount = await db.transfer.count({
+          where: {
+            initiatedByUserId: userId,
+            createdAt: { gte: since },
+          },
+        });
+        return recentCount + 1;
+      },
+      'risk-velocity',
+    );
   }
 
   private async getCompletedTransferStats(
@@ -535,8 +576,21 @@ export class RiskService {
   }
 
   private async getFailedAttemptsCount(userId: string): Promise<number> {
-    const raw = await this.redis.getClient().get(`risk:failed:user:${userId}`);
-    return raw ? Number(raw) : 0;
+    const key = `risk:failed:user:${userId}`;
+    return safeRedis(
+      async () => {
+        const raw = await this.redis.getClient().get(key);
+        return raw ? Number(raw) : 0;
+      },
+      () => {
+        const existing = this.memoryFailedAttempts.get(key);
+        if (!existing || existing.expiresAt <= Date.now()) {
+          return 0;
+        }
+        return existing.count;
+      },
+      'risk-failed-count',
+    );
   }
 
   private async getRecentNearLimitCount(
